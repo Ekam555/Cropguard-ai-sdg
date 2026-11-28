@@ -1,0 +1,483 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CropGuard AI — SDG 2 & 13 Leaf Stress Prototype</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --muted: #94a3b8;
+      --text: #f8fafc;
+      --accent: #22c55e;
+      --accent-dark: #15803d;
+      --warn: #eab308;
+      --danger: #ef4444;
+      --border: #334155;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      padding: 24px;
+    }
+
+    .container {
+      max-width: 980px;
+      margin: 0 auto;
+    }
+
+    header {
+      background: linear-gradient(135deg, #14532d, #0f172a);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 20px 24px;
+      margin-bottom: 20px;
+    }
+
+    .badges {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 10px;
+    }
+
+    .badge {
+      font-size: 12px;
+      font-weight: 600;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: rgba(34, 197, 94, 0.16);
+      color: #86efac;
+      border: 1px solid rgba(34, 197, 94, 0.35);
+    }
+
+    h1 {
+      font-size: 1.65rem;
+      margin-bottom: 6px;
+    }
+
+    .subtitle {
+      color: #cbd5e1;
+      font-size: 0.95rem;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+      gap: 20px;
+    }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 20px;
+    }
+
+    .card h2 {
+      font-size: 1.1rem;
+      margin-bottom: 12px;
+    }
+
+    .upload-box {
+      border: 2px dashed #475569;
+      border-radius: 10px;
+      padding: 16px;
+      text-align: center;
+      margin-bottom: 14px;
+      background: rgba(15, 23, 42, 0.45);
+    }
+
+    input[type="file"] {
+      width: 100%;
+      margin-top: 8px;
+      color: var(--muted);
+      font-size: 0.85rem;
+    }
+
+    .sample-row {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 14px;
+    }
+
+    button {
+      cursor: pointer;
+      border: none;
+      border-radius: 8px;
+      padding: 9px 13px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      transition: transform 0.1s ease, opacity 0.15s ease;
+    }
+
+    button:active {
+      transform: scale(0.98);
+    }
+
+    .btn-secondary {
+      background: #334155;
+      color: var(--text);
+    }
+
+    .btn-secondary:hover {
+      background: #475569;
+    }
+
+    .btn-primary {
+      width: 100%;
+      background: var(--accent);
+      color: #052e16;
+      padding: 11px 16px;
+      font-size: 0.95rem;
+    }
+
+    .btn-primary:hover {
+      background: #4ade80;
+    }
+
+    .preview-wrap {
+      display: flex;
+      justify-content: center;
+      background: #0b1120;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px;
+      margin-bottom: 12px;
+    }
+
+    canvas {
+      max-width: 100%;
+      height: auto;
+      border-radius: 8px;
+    }
+
+    .status-pill {
+      display: inline-block;
+      padding: 4px 12px;
+      border-radius: 999px;
+      font-weight: 700;
+      font-size: 0.85rem;
+      margin-bottom: 10px;
+    }
+
+    .ok {
+      background: rgba(34, 197, 94, 0.2);
+      color: #86efac;
+    }
+
+    .warn {
+      background: rgba(234, 179, 8, 0.2);
+      color: #fde047;
+    }
+
+    .bad {
+      background: rgba(239, 68, 68, 0.2);
+      color: #fca5a5;
+    }
+
+    .metrics {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin: 14px 0;
+    }
+
+    .metric {
+      background: #0f172a;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px;
+      text-align: center;
+    }
+
+    .metric .val {
+      font-size: 1.1rem;
+      font-weight: 700;
+      color: #f8fafc;
+    }
+
+    .metric .lbl {
+      font-size: 0.75rem;
+      color: var(--muted);
+    }
+
+    .advice-list {
+      padding-left: 18px;
+      color: #e2e8f0;
+      font-size: 0.9rem;
+    }
+
+    .advice-list li {
+      margin-bottom: 6px;
+    }
+
+    .disclaimer {
+      margin-top: 14px;
+      font-size: 0.78rem;
+      color: var(--muted);
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div class="badges">
+        <span class="badge">SDG 2: Zero Hunger</span>
+        <span class="badge">SDG 13: Climate Action</span>
+        <span class="badge">AI Capstone Prototype</span>
+      </div>
+      <h1>CropGuard AI — Early Leaf Stress & Disease Screener</h1>
+      <p class="subtitle">
+        Upload a crop leaf image or load a sample leaf to estimate canopy health, stress ratios, and targeted field actions.
+      </p>
+    </header>
+
+    <div class="grid">
+      <section class="card">
+        <h2>1. Input Leaf Image</h2>
+        <div class="upload-box">
+          <strong>Upload Leaf Photo (JPG / PNG)</strong>
+          <input type="file" id="fileInput" accept="image/*" />
+        </div>
+
+        <p style="font-size: 0.85rem; color: var(--muted); margin-bottom: 8px;">
+          Or test with built-in sample leaves:
+        </p>
+        <div class="sample-row">
+          <button class="btn-secondary" type="button" onclick="loadSample('healthy')">Healthy Leaf</button>
+          <button class="btn-secondary" type="button" onclick="loadSample('yellow')">Chlorosis / Nitrogen</button>
+          <button class="btn-secondary" type="button" onclick="loadSample('blight')">Lesion / Blight</button>
+        </div>
+
+        <div class="preview-wrap">
+          <canvas id="leafCanvas" width="280" height="220"></canvas>
+        </div>
+
+        <button class="btn-primary" type="button" onclick="analyzeLeaf()">Analyze Leaf Condition</button>
+        <p class="disclaimer">
+          Prototype note: Uses browser-side color/lesion heuristics for rapid screening; pair with a trained CNN model and agronomist verification for field decisions.
+        </p>
+      </section>
+
+      <section class="card" id="resultCard">
+        <h2>2. Diagnostic Summary</h2>
+        <div id="statusBadge" class="status-pill ok">Ready to Scan</div>
+        <h3 id="diagnosisTitle" style="font-size: 1.2rem; margin-bottom: 6px;">Awaiting Leaf Input</h3>
+        <p id="diagnosisSummary" style="color: #cbd5e1; font-size: 0.92rem;">
+          Select a sample leaf or upload a clear photo of a single leaf in good light, then click <strong>Analyze Leaf Condition</strong>.
+        </p>
+
+        <div class="metrics">
+          <div class="metric">
+            <div class="val" id="greenPct">--%</div>
+            <div class="lbl">Healthy Green</div>
+          </div>
+          <div class="metric">
+            <div class="val" id="yellowPct">--%</div>
+            <div class="lbl">Yellowing</div>
+          </div>
+          <div class="metric">
+            <div class="val" id="lesionPct">--%</div>
+            <div class="lbl">Dark/Lesion</div>
+          </div>
+        </div>
+
+        <h3 style="font-size: 0.95rem; margin-bottom: 8px;">Recommended Next Steps</h3>
+        <ul class="advice-list" id="adviceList">
+          <li>Capture close-up images of both upper and lower leaf surfaces.</li>
+          <li>Avoid harsh direct glare or heavy shadows when photographing.</li>
+        </ul>
+      </section>
+    </div>
+  </div>
+
+  <script>
+    const canvas = document.getElementById("leafCanvas");
+    const ctx = canvas.getContext("2d", { willReadFrequently: true });
+    const fileInput = document.getElementById("fileInput");
+
+    function drawLeafBase(mode) {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ctx.fillStyle = "#0f172a";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      // Draw leaf silhouette
+      ctx.save();
+      ctx.translate(canvas.width / 2, canvas.height / 2);
+      ctx.beginPath();
+      ctx.moveTo(0, -82);
+      ctx.bezierCurveTo(78, -55, 84, 38, 0, 84);
+      ctx.bezierCurveTo(-84, 38, -78, -55, 0, -82);
+      ctx.closePath();
+
+      if (mode === "healthy") {
+        ctx.fillStyle = "#16a34a";
+      } else if (mode === "yellow") {
+        ctx.fillStyle = "#ca8a04";
+      } else {
+        ctx.fillStyle = "#22c55e";
+      }
+      ctx.fill();
+
+      // Central midrib
+      ctx.strokeStyle = "rgba(255,255,255,0.28)";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(0, -72);
+      ctx.lineTo(0, 76);
+      ctx.stroke();
+
+      if (mode === "yellow") {
+        // Patchy chlorosis zones
+        ctx.fillStyle = "rgba(250, 204, 21, 0.55)";
+        for (let i = 0; i < 14; i++) {
+          const x = Math.sin(i * 2.1) * 42;
+          const y = Math.cos(i * 1.7) * 48;
+          ctx.beginPath();
+          ctx.arc(x, y, 11 + (i % 6), 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+
+      if (mode === "blight") {
+        // Brown/dark necrotic spots
+        const spots = [
+          [-24, -18, 12], [22, -10, 10], [-10, 22, 14],
+          [28, 25, 9], [6, -34, 8], [-32, 12, 9]
+        ];
+        spots.forEach(([x, y, r]) => {
+          ctx.fillStyle = "#7c2d12";
+          ctx.beginPath();
+          ctx.arc(x, y, r, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.strokeStyle = "#facc15";
+          ctx.lineWidth = 2;
+          ctx.stroke();
+        });
+      }
+
+      ctx.restore();
+    }
+
+    function loadSample(mode) {
+      drawLeafBase(mode);
+      analyzeLeaf();
+    }
+
+    fileInput.addEventListener("change", (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (event) => {
+        const img = new Image();
+        img.onload = () => {
+          ctx.clearRect(0, 0, canvas.width, canvas.height);
+          ctx.fillStyle = "#0f172a";
+          ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+          const scale = Math.min(canvas.width / img.width, canvas.height / img.height);
+          const w = img.width * scale;
+          const h = img.height * scale;
+          const x = (canvas.width - w) / 2;
+          const y = (canvas.height - h) / 2;
+          ctx.drawImage(img, x, y, w, h);
+          analyzeLeaf();
+        };
+        img.src = event.target.result;
+      };
+      reader.readAsDataURL(file);
+    });
+
+    function analyzeLeaf() {
+      const { data } = ctx.getImageData(0, 0, canvas.width, canvas.height);
+      let leafPixels = 0;
+      let greenCount = 0;
+      let yellowCount = 0;
+      let lesionCount = 0;
+
+      for (let i = 0; i < data.length; i += 4) {
+        const r = data[i];
+        const g = data[i + 1];
+        const b = data[i + 2];
+
+        // Skip dark background pixels
+        if (r < 25 && g < 30 && b < 45) continue;
+
+        leafPixels++;
+        if (g > r + 15 && g > b + 15) {
+          greenCount++;
+        } else if (r > 135 && g > 115 && b < 90) {
+          yellowCount++;
+        } else if (r > 65 && g < 85 && b < 65) {
+          lesionCount++;
+        }
+      }
+
+      if (leafPixels === 0) return;
+
+      const greenPct = ((greenCount / leafPixels) * 100).toFixed(1);
+      const yellowPct = ((yellowCount / leafPixels) * 100).toFixed(1);
+      const lesionPct = ((lesionCount / leafPixels) * 100).toFixed(1);
+
+      document.getElementById("greenPct").textContent = `${greenPct}%`;
+      document.getElementById("yellowPct").textContent = `${yellowPct}%`;
+      document.getElementById("lesionPct").textContent = `${lesionPct}%`;
+
+      const badge = document.getElementById("statusBadge");
+      const title = document.getElementById("diagnosisTitle");
+      const summary = document.getElementById("diagnosisSummary");
+      const adviceList = document.getElementById("adviceList");
+
+      if (parseFloat(lesionPct) >= 6) {
+        badge.className = "status-pill bad";
+        badge.textContent = "High Stress — Possible Lesion / Blight";
+        title.textContent = "Localized Necrotic Spots Detected";
+        summary.textContent =
+          "Dark brown/lesion pixels exceed the healthy threshold, which can indicate fungal leaf spot, blight, or pest damage.";
+        adviceList.innerHTML = `
+          <li>Isolate and inspect neighboring plants for matching spots or concentric rings.</li>
+          <li>Avoid overhead watering late in the day to reduce leaf wetness duration.</li>
+          <li>Consult a local agriculture extension officer before applying targeted treatment.</li>
+        `;
+      } else if (parseFloat(yellowPct) >= 12) {
+        badge.className = "status-pill warn";
+        badge.textContent = "Moderate Stress — Possible Chlorosis";
+        title.textContent = "Yellowing / Nutrient or Moisture Imbalance";
+        summary.textContent =
+          "Elevated yellow-green pixels suggest possible nitrogen deficiency, root stress, or uneven soil moisture.";
+        adviceList.innerHTML = `
+          <li>Check soil moisture at root depth and ensure proper drainage.</li>
+          <li>Verify nutrient levels (such as nitrogen or iron) via soil test or local guidance.</li>
+          <li>Re-scan leaves in 4–5 days to track recovery or spread.</li>
+        `;
+      } else {
+        badge.className = "status-pill ok";
+        badge.textContent = "Healthy Profile";
+        title.textContent = "Predominantly Healthy Leaf Tissue";
+        summary.textContent =
+          "Most detected leaf pixels fall within a healthy green range with minimal yellowing or lesion signatures.";
+        adviceList.innerHTML = `
+          <li>Maintain balanced irrigation and compost/nutrient schedules (supports SDG 2 & 13).</li>
+          <li>Continue periodic scouting across different field zones.</li>
+        `;
+      }
+    }
+
+    // Initialize with a sample on load
+    loadSample("healthy");
+  </script>
+</body>
+</html>
