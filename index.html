@@ -3,481 +3,3326 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>CropGuard AI — SDG 2 & 13 Leaf Stress Prototype</title>
+  <title>CropGuard AI — Interactive Leaf Stress Twin (SDG 2 &amp; 13)</title>
+
+  <!-- Import Map for Three.js ESM + OrbitControls (CDN) -->
+  <!-- PLUG-IN NOTE: Swap CDN for self-hosted vendor files for fully offline deployment -->
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.165.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.165.0/examples/jsm/"
+      }
+    }
+  </script>
+
   <style>
     :root {
+      --bg-deep: #0b1120;
       --bg: #0f172a;
-      --card: #1e293b;
-      --muted: #94a3b8;
+      --surface: #1e293b;
+      --surface-elevated: #243247;
+      --glass: rgba(15, 23, 42, 0.78);
+      --glass-strong: rgba(15, 23, 42, 0.9);
+      --border: rgba(148, 163, 184, 0.18);
+      --border-strong: rgba(148, 163, 184, 0.34);
       --text: #f8fafc;
-      --accent: #22c55e;
-      --accent-dark: #15803d;
-      --warn: #eab308;
-      --danger: #ef4444;
-      --border: #334155;
+      --text-soft: #cbd5e1;
+      --muted: #94a3b8;
+
+      --emerald: #22c55e;
+      --emerald-soft: rgba(34, 197, 94, 0.14);
+      --emerald-border: rgba(34, 197, 94, 0.38);
+      --amber: #eab308;
+      --amber-soft: rgba(234, 179, 8, 0.15);
+      --amber-border: rgba(234, 179, 8, 0.4);
+      --crimson: #ef4444;
+      --crimson-soft: rgba(239, 68, 68, 0.15);
+      --crimson-border: rgba(239, 68, 68, 0.42);
+      --sky: #38bdf8;
+
+      --radius-sm: 8px;
+      --radius-md: 12px;
+      --radius-lg: 16px;
+      --ease: cubic-bezier(0.22, 1, 0.36, 1);
+      --shadow-lg: 0 20px 50px rgba(2, 6, 23, 0.55);
+      --shadow-sm: 0 6px 20px rgba(2, 6, 23, 0.35);
     }
 
-    * {
+    *, *::before, *::after {
       box-sizing: border-box;
       margin: 0;
       padding: 0;
-      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
     }
 
-    body {
-      background: var(--bg);
+    html, body {
+      min-height: 100%;
+      background:
+        radial-gradient(circle at 18% 0%, rgba(34, 197, 94, 0.08), transparent 36%),
+        radial-gradient(circle at 82% 10%, rgba(56, 189, 248, 0.06), transparent 32%),
+        var(--bg-deep);
       color: var(--text);
+      font-family: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      font-size: 14px;
       line-height: 1.5;
-      padding: 24px;
+      -webkit-font-smoothing: antialiased;
+      overflow-x: hidden;
     }
 
-    .container {
-      max-width: 980px;
+    .tabular {
+      font-variant-numeric: tabular-nums;
+      font-feature-settings: "tnum" 1;
+    }
+
+    /* Focus visibility */
+    :focus-visible {
+      outline: 2px solid var(--emerald);
+      outline-offset: 2px;
+    }
+
+    /* Subtle custom scrollbars */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.25); border-radius: 999px; }
+    ::-webkit-scrollbar-thumb:hover { background: rgba(148, 163, 184, 0.45); }
+
+    /* ============================================================
+       APP SHELL & TOP BAR
+       ============================================================ */
+    .app-shell {
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      max-width: 1680px;
       margin: 0 auto;
+      padding: 12px 16px 16px;
+      gap: 12px;
     }
 
-    header {
-      background: linear-gradient(135deg, #14532d, #0f172a);
-      border: 1px solid var(--border);
-      border-radius: 14px;
-      padding: 20px 24px;
-      margin-bottom: 20px;
-    }
-
-    .badges {
+    .topbar {
       display: flex;
-      gap: 8px;
+      align-items: center;
+      justify-content: space-between;
       flex-wrap: wrap;
-      margin-bottom: 10px;
-    }
-
-    .badge {
-      font-size: 12px;
-      font-weight: 600;
-      padding: 4px 10px;
-      border-radius: 999px;
-      background: rgba(34, 197, 94, 0.16);
-      color: #86efac;
-      border: 1px solid rgba(34, 197, 94, 0.35);
-    }
-
-    h1 {
-      font-size: 1.65rem;
-      margin-bottom: 6px;
-    }
-
-    .subtitle {
-      color: #cbd5e1;
-      font-size: 0.95rem;
-    }
-
-    .grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
-      gap: 20px;
-    }
-
-    .card {
-      background: var(--card);
+      gap: 12px;
+      padding: 10px 14px;
+      background: var(--glass);
       border: 1px solid var(--border);
-      border-radius: 14px;
-      padding: 20px;
+      border-radius: var(--radius-lg);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      box-shadow: var(--shadow-sm);
     }
 
-    .card h2 {
-      font-size: 1.1rem;
-      margin-bottom: 12px;
+    .brand-group {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-width: 0;
     }
 
-    .upload-box {
-      border: 2px dashed #475569;
+    .brand-logo {
+      width: 36px;
+      height: 36px;
       border-radius: 10px;
-      padding: 16px;
-      text-align: center;
-      margin-bottom: 14px;
-      background: rgba(15, 23, 42, 0.45);
+      background: linear-gradient(135deg, rgba(34, 197, 94, 0.22), rgba(21, 128, 61, 0.35));
+      border: 1px solid var(--emerald-border);
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14);
     }
 
-    input[type="file"] {
-      width: 100%;
-      margin-top: 8px;
-      color: var(--muted);
-      font-size: 0.85rem;
+    .brand-logo svg {
+      width: 20px;
+      height: 20px;
+      stroke: #4ade80;
     }
 
-    .sample-row {
+    .brand-text h1 {
+      font-size: 1.02rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      line-height: 1.2;
       display: flex;
+      align-items: center;
       gap: 8px;
       flex-wrap: wrap;
-      margin-bottom: 14px;
     }
 
-    button {
-      cursor: pointer;
-      border: none;
-      border-radius: 8px;
-      padding: 9px 13px;
-      font-size: 0.85rem;
+    .brand-subtitle {
+      font-size: 0.74rem;
+      color: var(--muted);
+      letter-spacing: 0.01em;
+    }
+
+    .pill-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .sdg-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 0.7rem;
       font-weight: 600;
-      transition: transform 0.1s ease, opacity 0.15s ease;
+      letter-spacing: 0.02em;
+      border: 1px solid var(--border);
+      background: rgba(30, 41, 59, 0.7);
+      color: var(--text-soft);
+      white-space: nowrap;
     }
 
-    button:active {
-      transform: scale(0.98);
+    .sdg-pill.sdg2 {
+      background: rgba(234, 179, 8, 0.12);
+      border-color: rgba(234, 179, 8, 0.32);
+      color: #fde047;
     }
 
-    .btn-secondary {
-      background: #334155;
+    .sdg-pill.sdg13 {
+      background: rgba(34, 197, 94, 0.12);
+      border-color: rgba(34, 197, 94, 0.34);
+      color: #86efac;
+    }
+
+    .sdg-pill.proto {
+      background: rgba(56, 189, 248, 0.1);
+      border-color: rgba(56, 189, 248, 0.28);
+      color: #7dd3fc;
+    }
+
+    .topbar-right {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .live-indicator {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 5px 10px;
+      border-radius: 999px;
+      background: rgba(15, 23, 42, 0.85);
+      border: 1px solid var(--border);
+      font-size: 0.73rem;
+      font-weight: 600;
+      color: var(--text-soft);
+      white-space: nowrap;
+    }
+
+    .live-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--emerald);
+      box-shadow: 0 0 8px var(--emerald);
+      animation: pulseDot 2.2s ease-in-out infinite;
+    }
+
+    .live-dot.warn { background: var(--amber); box-shadow: 0 0 8px var(--amber); }
+    .live-dot.bad { background: var(--crimson); box-shadow: 0 0 10px var(--crimson); animation-duration: 1.1s; }
+    .live-dot.scanning { background: var(--sky); box-shadow: 0 0 10px var(--sky); animation-duration: 0.65s; }
+
+    @keyframes pulseDot {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.45; transform: scale(0.82); }
+    }
+
+    /* ============================================================
+       BUTTON SYSTEM
+       ============================================================ */
+    button, .file-label {
+      font-family: inherit;
+      cursor: pointer;
+      transition: transform 0.16s var(--ease), background-color 0.2s var(--ease), border-color 0.2s var(--ease), color 0.2s var(--ease), box-shadow 0.2s var(--ease);
+    }
+
+    button:active:not(:disabled) {
+      transform: scale(0.97);
+    }
+
+    .btn-ghost {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 10px;
+      font-size: 0.76rem;
+      font-weight: 600;
+      color: var(--text-soft);
+      background: rgba(30, 41, 59, 0.72);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      white-space: nowrap;
+    }
+
+    .btn-ghost:hover {
+      background: rgba(51, 65, 85, 0.85);
+      border-color: var(--border-strong);
       color: var(--text);
     }
 
-    .btn-secondary:hover {
-      background: #475569;
+    .btn-ghost.active {
+      background: var(--emerald-soft);
+      border-color: var(--emerald-border);
+      color: #86efac;
+    }
+
+    .btn-ghost svg {
+      width: 14px;
+      height: 14px;
+      flex-shrink: 0;
     }
 
     .btn-primary {
       width: 100%;
-      background: var(--accent);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 10px 14px;
+      font-size: 0.86rem;
+      font-weight: 700;
       color: #052e16;
-      padding: 11px 16px;
-      font-size: 0.95rem;
+      background: linear-gradient(135deg, #4ade80, #22c55e);
+      border: 1px solid rgba(134, 239, 172, 0.55);
+      border-radius: 10px;
+      box-shadow: 0 8px 24px rgba(34, 197, 94, 0.22);
     }
 
     .btn-primary:hover {
-      background: #4ade80;
+      background: linear-gradient(135deg, #86efac, #4ade80);
+      box-shadow: 0 10px 28px rgba(34, 197, 94, 0.32);
     }
 
-    .preview-wrap {
+    .btn-primary svg { width: 15px; height: 15px; }
+
+    /* ============================================================
+       MAIN SPLIT WORKSPACE (BENTO GRID)
+       ============================================================ */
+    .workspace {
+      flex: 1;
+      display: grid;
+      grid-template-columns: 310px minmax(0, 1fr) 356px;
+      gap: 12px;
+      align-items: stretch;
+      min-height: 0;
+    }
+
+    @media (max-width: 1260px) {
+      .workspace {
+        grid-template-columns: 280px minmax(0, 1fr) 320px;
+      }
+    }
+
+    @media (max-width: 1024px) {
+      .workspace {
+        grid-template-columns: 1fr 1fr;
+        grid-template-areas:
+          "viewport viewport"
+          "input diag";
+      }
+      .col-input { grid-area: input; }
+      .col-viewport { grid-area: viewport; min-height: 460px; }
+      .col-diag { grid-area: diag; }
+    }
+
+    @media (max-width: 720px) {
+      .workspace {
+        grid-template-columns: 1fr;
+        grid-template-areas:
+          "viewport"
+          "input"
+          "diag";
+      }
+      .col-viewport { min-height: 360px; }
+      .topbar { padding: 10px 12px; }
+    }
+
+    .column {
       display: flex;
-      justify-content: center;
-      background: #0b1120;
+      flex-direction: column;
+      gap: 12px;
+      min-width: 0;
+    }
+
+    /* Cards */
+    .card {
+      background: var(--glass);
       border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 12px;
-      margin-bottom: 12px;
+      border-radius: var(--radius-lg);
+      padding: 14px;
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      box-shadow: var(--shadow-sm);
+      transition: border-color 0.25s var(--ease);
     }
 
-    canvas {
-      max-width: 100%;
-      height: auto;
-      border-radius: 8px;
+    .card:hover {
+      border-color: rgba(148, 163, 184, 0.26);
     }
 
-    .status-pill {
-      display: inline-block;
-      padding: 4px 12px;
-      border-radius: 999px;
-      font-weight: 700;
-      font-size: 0.85rem;
+    .card-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
       margin-bottom: 10px;
     }
 
-    .ok {
-      background: rgba(34, 197, 94, 0.2);
-      color: #86efac;
-    }
-
-    .warn {
-      background: rgba(234, 179, 8, 0.2);
-      color: #fde047;
-    }
-
-    .bad {
-      background: rgba(239, 68, 68, 0.2);
-      color: #fca5a5;
-    }
-
-    .metrics {
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 10px;
-      margin: 14px 0;
-    }
-
-    .metric {
-      background: #0f172a;
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      padding: 10px;
-      text-align: center;
-    }
-
-    .metric .val {
-      font-size: 1.1rem;
+    .card-title {
+      font-size: 0.78rem;
       font-weight: 700;
-      color: #f8fafc;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--text-soft);
+      display: flex;
+      align-items: center;
+      gap: 7px;
     }
 
-    .metric .lbl {
-      font-size: 0.75rem;
+    .card-title .step-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 2px;
+      background: var(--emerald);
+    }
+
+    .card-meta {
+      font-size: 0.7rem;
       color: var(--muted);
     }
 
+    /* ============================================================
+       LEFT COLUMN: INPUT, SAMPLES, 2D CANVAS
+       ============================================================ */
+    .drop-zone {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      gap: 5px;
+      padding: 14px 12px;
+      border: 1.5px dashed rgba(148, 163, 184, 0.34);
+      border-radius: var(--radius-md);
+      background: rgba(11, 17, 32, 0.55);
+      cursor: pointer;
+      transition: border-color 0.2s var(--ease), background-color 0.2s var(--ease), transform 0.2s var(--ease);
+    }
+
+    .drop-zone:hover {
+      border-color: rgba(34, 197, 94, 0.6);
+      background: rgba(34, 197, 94, 0.06);
+    }
+
+    .drop-zone.drag-over {
+      border-color: var(--emerald);
+      background: rgba(34, 197, 94, 0.14);
+      transform: scale(1.01);
+      box-shadow: 0 0 0 4px rgba(34, 197, 94, 0.15);
+    }
+
+    .drop-zone input[type="file"] {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      opacity: 0;
+      cursor: pointer;
+    }
+
+    .drop-icon {
+      width: 30px;
+      height: 30px;
+      border-radius: 9px;
+      background: rgba(34, 197, 94, 0.12);
+      border: 1px solid rgba(34, 197, 94, 0.26);
+      display: grid;
+      place-items: center;
+      color: #4ade80;
+    }
+
+    .drop-icon svg { width: 16px; height: 16px; }
+
+    .drop-zone strong {
+      font-size: 0.82rem;
+      color: var(--text);
+    }
+
+    .drop-zone span {
+      font-size: 0.72rem;
+      color: var(--muted);
+    }
+
+    /* Sample Presets */
+    .sample-label {
+      font-size: 0.72rem;
+      color: var(--muted);
+      margin: 12px 0 6px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .sample-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 6px;
+    }
+
+    .sample-btn {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      width: 100%;
+      padding: 8px 10px;
+      background: rgba(30, 41, 59, 0.65);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      color: var(--text-soft);
+      font-size: 0.8rem;
+      font-weight: 600;
+      text-align: left;
+    }
+
+    .sample-btn:hover {
+      background: rgba(51, 65, 85, 0.78);
+      border-color: var(--border-strong);
+      color: var(--text);
+    }
+
+    .sample-btn.active {
+      background: rgba(34, 197, 94, 0.12);
+      border-color: var(--emerald-border);
+      color: var(--text);
+    }
+
+    .sample-btn.active[data-sample="yellow"] {
+      background: var(--amber-soft);
+      border-color: var(--amber-border);
+    }
+
+    .sample-btn.active[data-sample="blight"] {
+      background: var(--crimson-soft);
+      border-color: var(--crimson-border);
+    }
+
+    .sample-left {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .sample-swatch {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+
+    .sample-swatch.healthy { background: var(--emerald); box-shadow: 0 0 8px rgba(34, 197, 94, 0.55); }
+    .sample-swatch.yellow { background: var(--amber); box-shadow: 0 0 8px rgba(234, 179, 8, 0.55); }
+    .sample-swatch.blight { background: var(--crimson); box-shadow: 0 0 8px rgba(239, 68, 68, 0.55); }
+
+    .sample-tag {
+      font-size: 0.67rem;
+      color: var(--muted);
+      font-weight: 500;
+    }
+
+    /* 2D Canvas Inspector */
+    .canvas-frame {
+      position: relative;
+      margin-top: 12px;
+      border-radius: var(--radius-md);
+      overflow: hidden;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      aspect-ratio: 4 / 3;
+      display: grid;
+      place-items: center;
+    }
+
+    #leafCanvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+      object-fit: contain;
+    }
+
+    .canvas-corner {
+      position: absolute;
+      width: 12px;
+      height: 12px;
+      border-color: rgba(34, 197, 94, 0.55);
+      border-style: solid;
+      pointer-events: none;
+    }
+    .canvas-corner.tl { top: 6px; left: 6px; border-width: 1.5px 0 0 1.5px; border-top-left-radius: 3px; }
+    .canvas-corner.tr { top: 6px; right: 6px; border-width: 1.5px 1.5px 0 0; border-top-right-radius: 3px; }
+    .canvas-corner.bl { bottom: 6px; left: 6px; border-width: 0 0 1.5px 1.5px; border-bottom-left-radius: 3px; }
+    .canvas-corner.br { bottom: 6px; right: 6px; border-width: 0 1.5px 1.5px 0; border-bottom-right-radius: 3px; }
+
+    .canvas-toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      margin-top: 8px;
+      margin-bottom: 10px;
+    }
+
+    .mini-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 0.7rem;
+      color: var(--muted);
+      background: rgba(15, 23, 42, 0.75);
+      border: 1px solid var(--border);
+      padding: 4px 8px;
+      border-radius: 6px;
+      cursor: pointer;
+    }
+
+    .mini-chip:hover { color: var(--text); border-color: var(--border-strong); }
+    .mini-chip.active { background: var(--emerald-soft); border-color: var(--emerald-border); color: #86efac; }
+
+    /* ============================================================
+       COLLAPSIBLE SENSITIVITY & THRESHOLD DRAWER
+       ============================================================ */
+    .drawer-toggle {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: transparent;
+      border: none;
+      color: var(--text-soft);
+      padding: 2px 0;
+      font-size: 0.78rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+    }
+
+    .drawer-toggle:hover { color: var(--text); }
+
+    .drawer-chevron {
+      width: 16px;
+      height: 16px;
+      transition: transform 0.25s var(--ease);
+    }
+
+    .drawer-card.open .drawer-chevron { transform: rotate(180deg); }
+
+    .drawer-body {
+      display: grid;
+      grid-template-rows: 0fr;
+      transition: grid-template-rows 0.28s var(--ease);
+    }
+
+    .drawer-card.open .drawer-body {
+      grid-template-rows: 1fr;
+    }
+
+    .drawer-inner {
+      overflow: hidden;
+    }
+
+    .drawer-content {
+      padding-top: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 11px;
+    }
+
+    .slider-row {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .slider-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.74rem;
+      color: var(--text-soft);
+    }
+
+    .slider-head span:last-child {
+      color: var(--text);
+      font-weight: 600;
+    }
+
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 5px;
+      border-radius: 999px;
+      background: rgba(148, 163, 184, 0.2);
+      outline: none;
+    }
+
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: var(--emerald);
+      border: 2px solid var(--bg-deep);
+      box-shadow: 0 0 0 2px rgba(34, 197, 94, 0.25);
+      cursor: pointer;
+    }
+
+    input[type="range"]::-moz-range-thumb {
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: var(--emerald);
+      border: 2px solid var(--bg-deep);
+      cursor: pointer;
+    }
+
+    .custom-badge {
+      display: none;
+      font-size: 0.65rem;
+      padding: 1px 6px;
+      border-radius: 999px;
+      background: var(--amber-soft);
+      border: 1px solid var(--amber-border);
+      color: #fde047;
+      margin-left: 6px;
+      text-transform: none;
+      letter-spacing: 0;
+    }
+
+    .custom-badge.show { display: inline-block; }
+
+    /* ============================================================
+       CENTER COLUMN: 3D LEAF TWIN VIEWPORT
+       ============================================================ */
+    .viewport-card {
+      position: relative;
+      flex: 1;
+      min-height: 540px;
+      border-radius: var(--radius-lg);
+      overflow: hidden;
+      border: 1px solid var(--border);
+      background:
+        radial-gradient(ellipse at 50% 42%, rgba(30, 58, 46, 0.36) 0%, rgba(15, 23, 42, 0.92) 55%, #080d1a 100%);
+      box-shadow: var(--shadow-lg);
+      display: flex;
+      flex-direction: column;
+    }
+
+    .viewport-card::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background-image:
+        linear-gradient(rgba(148, 163, 184, 0.035) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(148, 163, 184, 0.035) 1px, transparent 1px);
+      background-size: 36px 36px;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    #glCanvas {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      display: block;
+      z-index: 1;
+      cursor: grab;
+      touch-action: none;
+    }
+
+    #glCanvas:active { cursor: grabbing; }
+
+    /* Floating glass HUD overlays */
+    .hud-top {
+      position: absolute;
+      top: 12px;
+      left: 12px;
+      right: 12px;
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+      pointer-events: none;
+      z-index: 4;
+    }
+
+    .hud-chip {
+      pointer-events: auto;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 11px;
+      border-radius: 10px;
+      background: rgba(11, 17, 32, 0.72);
+      border: 1px solid var(--border);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      font-size: 0.72rem;
+      color: var(--text-soft);
+    }
+
+    .hud-chip strong { color: var(--text); font-weight: 600; }
+
+    .hud-bottom {
+      position: absolute;
+      bottom: 12px;
+      left: 12px;
+      right: 12px;
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+      pointer-events: none;
+      z-index: 4;
+    }
+
+    .hud-bar {
+      pointer-events: auto;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 4px;
+      border-radius: 11px;
+      background: rgba(11, 17, 32, 0.78);
+      border: 1px solid var(--border);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      box-shadow: var(--shadow-sm);
+    }
+
+    .hud-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 6px 9px;
+      border-radius: 7px;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--muted);
+      font-size: 0.72rem;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+
+    .hud-btn:hover {
+      color: var(--text);
+      background: rgba(148, 163, 184, 0.12);
+    }
+
+    .hud-btn.active {
+      color: #86efac;
+      background: rgba(34, 197, 94, 0.16);
+      border-color: rgba(34, 197, 94, 0.34);
+    }
+
+    .hud-btn svg { width: 13px; height: 13px; }
+
+    .hud-divider {
+      width: 1px;
+      height: 18px;
+      background: var(--border);
+      margin: 0 2px;
+    }
+
+    .kbd-hints {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 0.69rem;
+      color: var(--muted);
+      padding: 6px 10px;
+      border-radius: 9px;
+      background: rgba(11, 17, 32, 0.68);
+      border: 1px solid var(--border);
+      backdrop-filter: blur(10px);
+    }
+
+    kbd {
+      display: inline-block;
+      padding: 1px 5px;
+      border-radius: 4px;
+      font-family: inherit;
+      font-size: 0.66rem;
+      font-weight: 600;
+      color: var(--text-soft);
+      background: rgba(30, 41, 59, 0.95);
+      border: 1px solid rgba(148, 163, 184, 0.3);
+      margin-right: 3px;
+    }
+
+    /* Subtle 2D scan laser overlay synced with 3D sweep */
+    .viewport-sweep {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      overflow: hidden;
+      z-index: 3;
+      opacity: 0;
+    }
+
+    .viewport-sweep.running {
+      opacity: 1;
+    }
+
+    .viewport-sweep .beam {
+      position: absolute;
+      left: 0;
+      right: 0;
+      height: 2px;
+      background: linear-gradient(90deg, transparent 0%, rgba(34, 197, 94, 0.85) 50%, transparent 100%);
+      box-shadow: 0 0 20px rgba(34, 197, 94, 0.75);
+      transform: translateY(-20px);
+    }
+
+    .viewport-sweep.running .beam {
+      animation: beamSweep 1.35s var(--ease) forwards;
+    }
+
+    @keyframes beamSweep {
+      0% { top: 8%; opacity: 0; }
+      12% { opacity: 0.9; }
+      88% { opacity: 0.9; }
+      100% { top: 92%; opacity: 0; }
+    }
+
+    /* 2D Fallback when WebGL fails or CDN is offline */
+    #webglFallback {
+      position: absolute;
+      inset: 0;
+      z-index: 6;
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      gap: 12px;
+      padding: 28px;
+      background: rgba(11, 17, 32, 0.95);
+      backdrop-filter: blur(8px);
+    }
+
+    #webglFallback.show { display: flex; }
+
+    #webglFallback canvas {
+      max-width: 240px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+    }
+
+    #webglFallback p {
+      max-width: 380px;
+      font-size: 0.84rem;
+      color: var(--muted);
+    }
+
+    /* Telemetry Strip under Viewport (Session History + Compare) */
+    .history-card {
+      padding: 12px 14px;
+    }
+
+    .history-strip {
+      display: flex;
+      gap: 8px;
+      overflow-x: auto;
+      padding-bottom: 4px;
+      min-height: 76px;
+      align-items: stretch;
+    }
+
+    .history-empty {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 100%;
+      color: var(--muted);
+      font-size: 0.78rem;
+      border: 1px dashed var(--border);
+      border-radius: var(--radius-sm);
+      padding: 14px;
+    }
+
+    .history-item {
+      flex: 0 0 132px;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      padding: 7px;
+      border-radius: 10px;
+      background: rgba(15, 23, 42, 0.72);
+      border: 1px solid var(--border);
+      text-align: left;
+      color: var(--text-soft);
+    }
+
+    .history-item:hover {
+      border-color: var(--border-strong);
+      background: rgba(30, 41, 59, 0.8);
+    }
+
+    .history-item.active {
+      border-color: var(--emerald-border);
+      background: rgba(34, 197, 94, 0.08);
+    }
+
+    .history-item.baseline {
+      box-shadow: inset 0 0 0 1px rgba(56, 189, 248, 0.55);
+    }
+
+    .history-top {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+    }
+
+    .history-thumb {
+      width: 34px;
+      height: 28px;
+      border-radius: 5px;
+      object-fit: cover;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      flex-shrink: 0;
+    }
+
+    .history-info {
+      min-width: 0;
+      flex: 1;
+    }
+
+    .history-time {
+      font-size: 0.65rem;
+      color: var(--muted);
+      display: block;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .history-tag {
+      font-size: 0.63rem;
+      font-weight: 700;
+      padding: 1px 5px;
+      border-radius: 4px;
+      display: inline-block;
+    }
+
+    .history-tag.ok { background: var(--emerald-soft); color: #86efac; }
+    .history-tag.warn { background: var(--amber-soft); color: #fde047; }
+    .history-tag.bad { background: var(--crimson-soft); color: #fca5a5; }
+
+    .history-metrics {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.66rem;
+      color: var(--text-soft);
+      font-weight: 600;
+    }
+
+    .compare-bar {
+      display: none;
+      margin-top: 8px;
+      padding: 8px 10px;
+      border-radius: var(--radius-sm);
+      background: rgba(15, 23, 42, 0.8);
+      border: 1px solid rgba(56, 189, 248, 0.28);
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+      font-size: 0.72rem;
+    }
+
+    .compare-bar.show { display: flex; }
+
+    .delta-chips {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .delta-chip {
+      padding: 2px 7px;
+      border-radius: 6px;
+      font-weight: 600;
+      background: rgba(30, 41, 59, 0.85);
+      border: 1px solid var(--border);
+    }
+
+    .delta-pos { color: #86efac; }
+    .delta-neg { color: #fca5a5; }
+    .delta-warn { color: #fde047; }
+
+    /* ============================================================
+       RIGHT COLUMN: DIAGNOSTIC PANEL
+       ============================================================ */
+    .status-callout {
+      padding: 12px;
+      border-radius: var(--radius-md);
+      background: rgba(15, 23, 42, 0.68);
+      border: 1px solid var(--border);
+      transition: background-color 0.3s var(--ease), border-color 0.3s var(--ease);
+    }
+
+    .status-callout.ok { background: rgba(34, 197, 94, 0.08); border-color: var(--emerald-border); }
+    .status-callout.warn { background: rgba(234, 179, 8, 0.09); border-color: var(--amber-border); }
+    .status-callout.bad { background: rgba(239, 68, 68, 0.1); border-color: var(--crimson-border); }
+
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 3px 10px;
+      border-radius: 999px;
+      font-size: 0.72rem;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+    }
+
+    .status-pill.ok { background: var(--emerald-soft); color: #86efac; border: 1px solid var(--emerald-border); }
+    .status-pill.warn { background: var(--amber-soft); color: #fde047; border: 1px solid var(--amber-border); }
+    .status-pill.bad { background: var(--crimson-soft); color: #fca5a5; border: 1px solid var(--crimson-border); }
+
+    .diag-title {
+      font-size: 1.05rem;
+      font-weight: 700;
+      margin: 9px 0 4px;
+      letter-spacing: -0.015em;
+    }
+
+    .diag-summary {
+      font-size: 0.81rem;
+      color: var(--text-soft);
+      line-height: 1.48;
+    }
+
+    /* Horizontal Metric Bars */
+    .metrics-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 11px;
+      margin-top: 14px;
+    }
+
+    .metric-row {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .metric-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 8px;
+    }
+
+    .metric-name {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      color: var(--text-soft);
+    }
+
+    .metric-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+    }
+    .metric-dot.green { background: var(--emerald); }
+    .metric-dot.yellow { background: var(--amber); }
+    .metric-dot.lesion { background: var(--crimson); }
+
+    .metric-val {
+      font-size: 0.96rem;
+      font-weight: 700;
+      color: var(--text);
+    }
+
+    .bar-track {
+      height: 8px;
+      width: 100%;
+      border-radius: 999px;
+      background: rgba(15, 23, 42, 0.85);
+      border: 1px solid var(--border);
+      overflow: hidden;
+      position: relative;
+    }
+
+    .bar-fill {
+      height: 100%;
+      width: 0%;
+      border-radius: 999px;
+      transition: width 0.55s var(--ease);
+    }
+
+    .bar-fill.green { background: linear-gradient(90deg, #16a34a, #4ade80); }
+    .bar-fill.yellow { background: linear-gradient(90deg, #ca8a04, #facc15); }
+    .bar-fill.lesion { background: linear-gradient(90deg, #b91c1c, #f87171); }
+
+    .bar-threshold {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      width: 1.5px;
+      background: rgba(248, 250, 252, 0.65);
+      pointer-events: none;
+    }
+
+    .metric-foot {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.67rem;
+      color: var(--muted);
+    }
+
+    /* Segmented Tabs for Agronomic Advice */
+    .tabs {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 4px;
+      padding: 3px;
+      background: rgba(11, 17, 32, 0.68);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      margin-bottom: 10px;
+    }
+
+    .tab-btn {
+      padding: 6px 6px;
+      font-size: 0.72rem;
+      font-weight: 600;
+      color: var(--muted);
+      background: transparent;
+      border: 1px solid transparent;
+      border-radius: 7px;
+      white-space: nowrap;
+    }
+
+    .tab-btn:hover { color: var(--text-soft); }
+
+    .tab-btn.active {
+      background: var(--surface);
+      border-color: var(--border-strong);
+      color: var(--text);
+    }
+
+    .tab-panel { display: none; }
+    .tab-panel.active { display: block; }
+
     .advice-list {
-      padding-left: 18px;
-      color: #e2e8f0;
-      font-size: 0.9rem;
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
     }
 
     .advice-list li {
-      margin-bottom: 6px;
+      position: relative;
+      padding: 8px 10px 8px 26px;
+      border-radius: var(--radius-sm);
+      background: rgba(15, 23, 42, 0.62);
+      border: 1px solid var(--border);
+      font-size: 0.79rem;
+      color: var(--text-soft);
+      line-height: 1.45;
     }
 
-    .disclaimer {
-      margin-top: 14px;
-      font-size: 0.78rem;
+    .advice-list li::before {
+      content: "";
+      position: absolute;
+      left: 11px;
+      top: 14px;
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--emerald);
+    }
+
+    .advice-list.warn li::before { background: var(--amber); }
+    .advice-list.bad li::before { background: var(--crimson); }
+
+    .telemetry-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 7px;
+    }
+
+    .tele-box {
+      padding: 8px 9px;
+      border-radius: var(--radius-sm);
+      background: rgba(15, 23, 42, 0.62);
+      border: 1px solid var(--border);
+    }
+
+    .tele-lbl {
+      font-size: 0.65rem;
       color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+
+    .tele-val {
+      font-size: 0.86rem;
+      font-weight: 700;
+      color: var(--text);
+      margin-top: 2px;
+    }
+
+    .sdg-note {
+      padding: 9px 10px;
+      border-radius: var(--radius-sm);
+      background: rgba(15, 23, 42, 0.62);
+      border: 1px solid var(--border);
+      font-size: 0.77rem;
+      color: var(--text-soft);
+      margin-bottom: 7px;
+    }
+    .sdg-note strong { display: block; margin-bottom: 2px; }
+    .sdg-note.sdg2 strong { color: #fde047; }
+    .sdg-note.sdg13 strong { color: #86efac; }
+
+    /* Report Actions */
+    .report-actions {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 8px;
+      margin-top: 12px;
+    }
+
+    .disclaimer-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+      padding: 8px 14px;
+      border-radius: var(--radius-md);
+      background: rgba(15, 23, 42, 0.55);
+      border: 1px solid var(--border);
+      font-size: 0.72rem;
+      color: var(--muted);
+    }
+
+    .disclaimer-bar strong { color: var(--text-soft); }
+
+    /* Toast */
+    #toast {
+      position: fixed;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%) translateY(18px);
+      background: rgba(15, 23, 42, 0.96);
+      color: var(--text);
+      border: 1px solid var(--emerald-border);
+      padding: 9px 15px;
+      border-radius: 999px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      box-shadow: var(--shadow-lg);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.22s var(--ease), transform 0.22s var(--ease);
+      z-index: 999;
+      backdrop-filter: blur(12px);
+    }
+
+    #toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    #toast .t-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--emerald);
     }
   </style>
 </head>
 <body>
-  <div class="container">
-    <header>
-      <div class="badges">
-        <span class="badge">SDG 2: Zero Hunger</span>
-        <span class="badge">SDG 13: Climate Action</span>
-        <span class="badge">AI Capstone Prototype</span>
+  <div class="app-shell">
+    <!-- ==========================================================
+         TOP BAR
+         ========================================================== -->
+    <header class="topbar">
+      <div class="brand-group">
+        <div class="brand-logo" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z" />
+            <path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12" />
+          </svg>
+        </div>
+        <div class="brand-text">
+          <h1>
+            CropGuard AI
+            <span class="pill-row">
+              <span class="sdg-pill sdg2">SDG 2: Zero Hunger</span>
+              <span class="sdg-pill sdg13">SDG 13: Climate Action</span>
+              <span class="sdg-pill proto">3D Leaf Twin Prototype</span>
+            </span>
+          </h1>
+          <div class="brand-subtitle">Early leaf stress &amp; disease screening with interactive botanical telemetry</div>
+        </div>
       </div>
-      <h1>CropGuard AI — Early Leaf Stress & Disease Screener</h1>
-      <p class="subtitle">
-        Upload a crop leaf image or load a sample leaf to estimate canopy health, stress ratios, and targeted field actions.
-      </p>
+
+      <div class="topbar-right">
+        <div class="live-indicator" id="topStatusIndicator" role="status" aria-live="polite">
+          <span class="live-dot" id="topStatusDot"></span>
+          <span id="topStatusText">Ready</span>
+        </div>
+
+        <button class="btn-ghost" type="button" id="btnResetView" title="Reset 3D camera (R)">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>
+          Reset View
+        </button>
+
+        <button class="btn-ghost" type="button" id="btnAutoRotate" aria-pressed="false" title="Toggle auto-rotation">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></svg>
+          Auto-Rotate
+        </button>
+
+        <button class="btn-ghost" type="button" id="btnExportJson" title="Export JSON report">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+          Export JSON
+        </button>
+      </div>
     </header>
 
-    <div class="grid">
-      <section class="card">
-        <h2>1. Input Leaf Image</h2>
-        <div class="upload-box">
-          <strong>Upload Leaf Photo (JPG / PNG)</strong>
-          <input type="file" id="fileInput" accept="image/*" />
+    <!-- ==========================================================
+         MAIN WORKSPACE
+         ========================================================== -->
+    <main class="workspace">
+      <!-- LEFT COLUMN: INPUT, SAMPLES, 2D CANVAS, THRESHOLDS -->
+      <section class="column col-input" aria-label="Leaf Input Controls">
+        <div class="card">
+          <div class="card-header">
+            <h2 class="card-title"><span class="step-dot"></span>1. Input Leaf Image</h2>
+            <span class="card-meta">JPG / PNG</span>
+          </div>
+
+          <label class="drop-zone" id="dropZone" for="fileInput">
+            <input type="file" id="fileInput" accept="image/png,image/jpeg,image/webp,image/*" />
+            <div class="drop-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                <polyline points="17 8 12 3 7 8" />
+                <line x1="12" y1="3" x2="12" y2="15" />
+              </svg>
+            </div>
+            <strong>Upload or drop leaf photo</strong>
+            <span>Single leaf against plain/dark background</span>
+          </label>
+
+          <div class="sample-label">
+            <span>Built-in sample presets</span>
+            <span id="activeSourceLabel">Healthy Sample</span>
+          </div>
+          <div class="sample-grid">
+            <button class="sample-btn active" type="button" data-sample="healthy" onclick="loadSample('healthy')">
+              <span class="sample-left"><span class="sample-swatch healthy"></span>Healthy Leaf</span>
+              <span class="sample-tag">Baseline</span>
+            </button>
+            <button class="sample-btn" type="button" data-sample="yellow" onclick="loadSample('yellow')">
+              <span class="sample-left"><span class="sample-swatch yellow"></span>Chlorosis / Nitrogen</span>
+              <span class="sample-tag">Moderate</span>
+            </button>
+            <button class="sample-btn" type="button" data-sample="blight" onclick="loadSample('blight')">
+              <span class="sample-left"><span class="sample-swatch blight"></span>Lesion / Blight</span>
+              <span class="sample-tag">High Stress</span>
+            </button>
+          </div>
+
+          <div class="canvas-frame" aria-label="2D Leaf Analysis Canvas">
+            <canvas id="leafCanvas" width="320" height="240"></canvas>
+            <span class="canvas-corner tl"></span>
+            <span class="canvas-corner tr"></span>
+            <span class="canvas-corner bl"></span>
+            <span class="canvas-corner br"></span>
+          </div>
+
+          <div class="canvas-toolbar">
+            <span style="font-size:0.7rem;color:var(--muted);" id="canvasDims" class="tabular">320 × 240 px</span>
+            <button type="button" class="mini-chip" id="btnMaskToggle" aria-pressed="false" title="Toggle 2D pixel classification overlay">
+              Mask Overlay: Off
+            </button>
+          </div>
+
+          <button type="button" class="btn-primary" id="btnAnalyze">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+            Analyze Leaf Condition
+          </button>
         </div>
 
-        <p style="font-size: 0.85rem; color: var(--muted); margin-bottom: 8px;">
-          Or test with built-in sample leaves:
-        </p>
-        <div class="sample-row">
-          <button class="btn-secondary" type="button" onclick="loadSample('healthy')">Healthy Leaf</button>
-          <button class="btn-secondary" type="button" onclick="loadSample('yellow')">Chlorosis / Nitrogen</button>
-          <button class="btn-secondary" type="button" onclick="loadSample('blight')">Lesion / Blight</button>
-        </div>
+        <!-- Collapsible Sensitivity & Threshold Drawer -->
+        <div class="card drawer-card" id="thresholdDrawer">
+          <button type="button" class="drawer-toggle" id="thresholdToggle" aria-expanded="false" aria-controls="thresholdBody">
+            <span style="display:flex;align-items:center;gap:7px;">
+              <span class="step-dot" style="background:var(--sky);"></span>
+              Sensitivity &amp; Thresholds
+              <span class="custom-badge" id="customThreshBadge">Custom</span>
+            </span>
+            <svg class="drawer-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+          </button>
 
-        <div class="preview-wrap">
-          <canvas id="leafCanvas" width="280" height="220"></canvas>
-        </div>
+          <div class="drawer-body" id="thresholdBody">
+            <div class="drawer-inner">
+              <div class="drawer-content">
+                <div class="slider-row">
+                  <div class="slider-head">
+                    <label for="exposureSlider">Lighting / Exposure Offset</label>
+                    <span id="exposureVal" class="tabular">0</span>
+                  </div>
+                  <input type="range" id="exposureSlider" min="-40" max="40" value="0" step="1" />
+                </div>
 
-        <button class="btn-primary" type="button" onclick="analyzeLeaf()">Analyze Leaf Condition</button>
-        <p class="disclaimer">
-          Prototype note: Uses browser-side color/lesion heuristics for rapid screening; pair with a trained CNN model and agronomist verification for field decisions.
-        </p>
+                <div class="slider-row">
+                  <div class="slider-head">
+                    <label for="lesionCutoffSlider">Lesion Alert Cutoff</label>
+                    <span id="lesionCutoffVal" class="tabular">6%</span>
+                  </div>
+                  <input type="range" id="lesionCutoffSlider" min="2" max="25" value="6" step="1" />
+                </div>
+
+                <div class="slider-row">
+                  <div class="slider-head">
+                    <label for="yellowCutoffSlider">Chlorosis Warning Cutoff</label>
+                    <span id="yellowCutoffVal" class="tabular">12%</span>
+                  </div>
+                  <input type="range" id="yellowCutoffSlider" min="4" max="35" value="12" step="1" />
+                </div>
+
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding-top:2px;">
+                  <span style="font-size:0.68rem;color:var(--muted);">Preview only — defaults preserve prototype rules</span>
+                  <button type="button" class="btn-ghost" id="btnResetThresholds" style="padding:4px 8px;font-size:0.7rem;">Reset</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
       </section>
 
-      <section class="card" id="resultCard">
-        <h2>2. Diagnostic Summary</h2>
-        <div id="statusBadge" class="status-pill ok">Ready to Scan</div>
-        <h3 id="diagnosisTitle" style="font-size: 1.2rem; margin-bottom: 6px;">Awaiting Leaf Input</h3>
-        <p id="diagnosisSummary" style="color: #cbd5e1; font-size: 0.92rem;">
-          Select a sample leaf or upload a clear photo of a single leaf in good light, then click <strong>Analyze Leaf Condition</strong>.
-        </p>
+      <!-- CENTER COLUMN: 3D LEAF VIEWPORT + HISTORY STRIP -->
+      <section class="column col-viewport" aria-label="3D Botanical Twin Viewport">
+        <div class="viewport-card" id="centerViewport">
+          <canvas id="glCanvas" aria-label="Interactive 3D Leaf Stress Twin"></canvas>
 
-        <div class="metrics">
-          <div class="metric">
-            <div class="val" id="greenPct">--%</div>
-            <div class="lbl">Healthy Green</div>
+          <div class="viewport-sweep" id="viewportSweep" aria-hidden="true">
+            <div class="beam" id="sweepBeam"></div>
           </div>
-          <div class="metric">
-            <div class="val" id="yellowPct">--%</div>
-            <div class="lbl">Yellowing</div>
+
+          <!-- Top Floating HUD -->
+          <div class="hud-top">
+            <div class="hud-chip">
+              <span class="live-dot" id="hudDot"></span>
+              <span>Twin State: <strong id="hudStateLabel">Healthy Breeze</strong></span>
+            </div>
+
+            <div class="hud-chip" id="textureModeReadout">
+              Surface: <strong id="hudSurfaceLabel">Procedural Twin</strong>
+            </div>
           </div>
-          <div class="metric">
-            <div class="val" id="lesionPct">--%</div>
-            <div class="lbl">Dark/Lesion</div>
+
+          <!-- Bottom Floating Glass Controls -->
+          <div class="hud-bottom">
+            <div class="hud-bar" role="toolbar" aria-label="3D Camera and Display Controls">
+              <button type="button" class="hud-btn active" data-cam="overview" title="Overview angle">Overview</button>
+              <button type="button" class="hud-btn" data-cam="closeup" title="Close-up surface inspection">Close-Up</button>
+              <button type="button" class="hud-btn" data-cam="top" title="Top-down orthographic-like view">Top</button>
+
+              <span class="hud-divider" aria-hidden="true"></span>
+
+              <button type="button" class="hud-btn" id="btnSweep" title="Replay scan sweep animation">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><line x1="7" y1="12" x2="17" y2="12"/></svg>
+                Scan Sweep
+              </button>
+
+              <button type="button" class="hud-btn" id="btnWireframe" aria-pressed="false" title="Toggle mesh wireframe">Wireframe</button>
+
+              <button type="button" class="hud-btn" id="btnSurfaceMode" title="Cycle 3D surface projection: Procedural Twin → Stress Heatmap → Leaf Texture">
+                Stress Overlay
+              </button>
+            </div>
+
+            <div class="kbd-hints" aria-label="Keyboard shortcuts">
+              <span><kbd>Space</kbd>Scan</span>
+              <span><kbd>R</kbd>Reset</span>
+              <span>Drag to orbit · Scroll to zoom</span>
+            </div>
+          </div>
+
+          <!-- Graceful 2D Fallback -->
+          <div id="webglFallback" role="alert">
+            <strong style="font-size:1.05rem;color:var(--text);">2D Inspector Mode (WebGL Unavailable)</strong>
+            <p id="fallbackReason">The 3D Leaf Twin requires WebGL and Three.js. All pixel classification, sample presets, threshold previews, history, and report exports remain fully functional.</p>
+            <canvas id="fallbackCanvas" width="320" height="240"></canvas>
+            <a href="https://get.webgl.org/" target="_blank" rel="noopener noreferrer" style="color:var(--emerald);font-size:0.8rem;">Check WebGL Support</a>
           </div>
         </div>
 
-        <h3 style="font-size: 0.95rem; margin-bottom: 8px;">Recommended Next Steps</h3>
-        <ul class="advice-list" id="adviceList">
-          <li>Capture close-up images of both upper and lower leaf surfaces.</li>
-          <li>Avoid harsh direct glare or heavy shadows when photographing.</li>
-        </ul>
+        <!-- Session Scan History & Before/After Compare Strip -->
+        <div class="card history-card">
+          <div class="card-header" style="margin-bottom:8px;">
+            <h2 class="card-title"><span class="step-dot" style="background:var(--amber);"></span>Session Scan Log <span id="historyCount" style="color:var(--muted);font-weight:500;" class="tabular">(0/8)</span></h2>
+            <div style="display:flex;gap:6px;align-items:center;">
+              <button type="button" class="btn-ghost" id="btnSetBaseline" style="padding:3px 8px;font-size:0.69rem;" title="Pin current scan as Before baseline">Pin as Before</button>
+              <button type="button" class="btn-ghost" id="btnClearHistory" style="padding:3px 8px;font-size:0.69rem;" title="Clear history">Clear</button>
+            </div>
+          </div>
+
+          <div class="history-strip" id="historyStrip">
+            <div class="history-empty">Scans will appear here (up to 8). Click any card to restore or compare.</div>
+          </div>
+
+          <div class="compare-bar" id="compareBar">
+            <div>
+              <strong style="color:#7dd3fc;">Before vs After:</strong>
+              <span id="compareLabels" style="color:var(--muted);margin-left:4px;">—</span>
+            </div>
+            <div class="delta-chips tabular" id="deltaChips"></div>
+          </div>
+        </div>
       </section>
-    </div>
+
+      <!-- RIGHT COLUMN: DIAGNOSTICS & ADVICE -->
+      <section class="column col-diag" aria-label="Diagnostic Telemetry and Advice">
+        <div class="card" style="flex:1;display:flex;flex-direction:column;">
+          <div class="card-header">
+            <h2 class="card-title"><span class="step-dot"></span>Diagnostic Summary</h2>
+            <span class="card-meta tabular" id="scanTimestamp">—</span>
+          </div>
+
+          <div class="status-callout ok" id="statusCallout">
+            <div id="statusBadge" class="status-pill ok">Ready to Scan</div>
+            <h3 class="diag-title" id="diagnosisTitle">Awaiting Leaf Input</h3>
+            <p class="diag-summary" id="diagnosisSummary">
+              Select a sample leaf or upload a clear photo of a single leaf in good light, then press <strong>Analyze Leaf Condition</strong>.
+            </p>
+          </div>
+
+          <!-- Animated Horizontal Progress Bars -->
+          <div class="metrics-stack" aria-label="Leaf Pixel Composition">
+            <div class="metric-row">
+              <div class="metric-head">
+                <span class="metric-name"><span class="metric-dot green"></span>Healthy Green</span>
+                <span class="metric-val tabular" id="greenPct">--%</span>
+              </div>
+              <div class="bar-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" id="greenBarWrap">
+                <div class="bar-fill green" id="greenBar"></div>
+              </div>
+              <div class="metric-foot">
+                <span>Active chlorophyll signature</span>
+                <span id="greenCountLbl" class="tabular">0 px</span>
+              </div>
+            </div>
+
+            <div class="metric-row">
+              <div class="metric-head">
+                <span class="metric-name"><span class="metric-dot yellow"></span>Yellowing / Chlorosis</span>
+                <span class="metric-val tabular" id="yellowPct">--%</span>
+              </div>
+              <div class="bar-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" id="yellowBarWrap">
+                <div class="bar-fill yellow" id="yellowBar"></div>
+                <span class="bar-threshold" id="yellowThreshTick" style="left:12%;" title="Chlorosis warning cutoff"></span>
+              </div>
+              <div class="metric-foot">
+                <span>Nutrient or moisture stress</span>
+                <span id="yellowThreshNote" class="tabular">Warn ≥ 12%</span>
+              </div>
+            </div>
+
+            <div class="metric-row">
+              <div class="metric-head">
+                <span class="metric-name"><span class="metric-dot lesion"></span>Dark / Lesion</span>
+                <span class="metric-val tabular" id="lesionPct">--%</span>
+              </div>
+              <div class="bar-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" id="lesionBarWrap">
+                <div class="bar-fill lesion" id="lesionBar"></div>
+                <span class="bar-threshold" id="lesionThreshTick" style="left:6%;" title="Lesion alert cutoff"></span>
+              </div>
+              <div class="metric-foot">
+                <span>Necrotic / blight-like spots</span>
+                <span id="lesionThreshNote" class="tabular">Alert ≥ 6%</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Tabbed Agronomic Advice & Telemetry -->
+          <div style="margin-top:16px;flex:1;">
+            <div class="tabs" role="tablist" aria-label="Diagnostic Details">
+              <button type="button" class="tab-btn active" role="tab" aria-selected="true" data-tab="advice">Field Actions</button>
+              <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="telemetry">Telemetry</button>
+              <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="sdg">SDG Impact</button>
+            </div>
+
+            <div class="tab-panel active" id="tab-advice" role="tabpanel">
+              <ul class="advice-list" id="adviceList">
+                <li>Capture close-up images of both upper and lower leaf surfaces.</li>
+                <li>Avoid harsh direct glare or heavy shadows when photographing.</li>
+              </ul>
+            </div>
+
+            <div class="tab-panel" id="tab-telemetry" role="tabpanel">
+              <div class="telemetry-grid">
+                <div class="tele-box">
+                  <div class="tele-lbl">Leaf Pixels</div>
+                  <div class="tele-val tabular" id="teleLeafPx">—</div>
+                </div>
+                <div class="tele-box">
+                  <div class="tele-lbl">Severity Score</div>
+                  <div class="tele-val tabular" id="teleSeverity">—</div>
+                </div>
+                <div class="tele-box">
+                  <div class="tele-lbl">Chlorophyll Ratio</div>
+                  <div class="tele-val tabular" id="teleRatio">—</div>
+                </div>
+                <div class="tele-box">
+                  <div class="tele-lbl">Engine</div>
+                  <div class="tele-val">RGB Heuristic v1</div>
+                </div>
+              </div>
+              <p style="font-size:0.7rem;color:var(--muted);margin-top:8px;">
+                Architecture note: <code style="color:var(--text-soft);">analyzeLeaf()</code> isolates classification so a real CNN / segmentation API (e.g., ONNX, TensorFlow.js, or FastAPI endpoint) can drop in without altering the 3D twin or UI.
+              </p>
+            </div>
+
+            <div class="tab-panel" id="tab-sdg" role="tabpanel">
+              <div class="sdg-note sdg2">
+                <strong>SDG 2 — Zero Hunger</strong>
+                Early detection of chlorosis and foliar blight protects crop yields before visible field-wide losses occur, empowering smallholder scouting.
+              </div>
+              <div class="sdg-note sdg13">
+                <strong>SDG 13 — Climate Action</strong>
+                Targeted spot interventions avoid blanket pesticide and excess fertilizer runoff while adapting farm monitoring to heat and moisture stress.
+              </div>
+            </div>
+          </div>
+
+          <!-- One-Click Shareable Report Actions -->
+          <div class="report-actions">
+            <button type="button" class="btn-ghost" id="btnCopySummary" style="justify-content:center;padding:9px 12px;">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+              Copy Diagnostic Summary
+            </button>
+            <button type="button" class="btn-ghost" id="btnExportJson2" style="padding:9px 12px;" title="Download JSON telemetry">JSON</button>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Prototype Disclaimer -->
+    <footer class="disclaimer-bar">
+      <span>
+        <strong>Prototype Disclaimer:</strong> CropGuard AI uses client-side RGB pixel heuristics for demonstration and educational capstone purposes — not a certified agronomic or plant-pathology diagnosis.
+      </span>
+      <span style="color:var(--muted);">Always confirm with a local agricultural extension specialist.</span>
+    </footer>
   </div>
 
-  <script>
-    const canvas = document.getElementById("leafCanvas");
-    const ctx = canvas.getContext("2d", { willReadFrequently: true });
-    const fileInput = document.getElementById("fileInput");
+  <!-- Toast Notification -->
+  <div id="toast" role="status" aria-live="polite">
+    <span class="t-dot" id="toastDot"></span>
+    <span id="toastText">Copied to clipboard</span>
+  </div>
 
-    function drawLeafBase(mode) {
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
-      ctx.fillStyle = "#0f172a";
-      ctx.fillRect(0, 0, canvas.width, canvas.height);
+  <!-- ==========================================================
+       APPLICATION SCRIPT (ESM with graceful Three.js fallback)
+       ========================================================== -->
+  <script type="module">
+    /*************************************************************************
+     * PLUG-IN ARCHITECTURE NOTES
+     * 1) Real CNN / Segmentation API:
+     *    Replace `runPixelHeuristic()` inside `analyzeLeaf()` with an async
+     *    call (e.g., `fetch('/api/predict', { method: 'POST', body: formData })`
+     *    or ONNX Runtime / TF.js inference) that returns:
+     *      { greenPct, yellowPct, lesionPct, leafPixels, maskCanvas }
+     *    The 3D Twin, history strip, progress bars, and exports stay unchanged.
+     *
+     * 2) Real `.glb` Botanical Leaf Model:
+     *    In `initThree()`, import `GLTFLoader` from `three/addons/loaders/GLTFLoader.js`
+     *    and replace `buildProceduralLeaf()` with `loader.load('./models/leaf.glb', ...)`.
+     *    Bind material color/roughness & morph targets inside `updateThreeState()`.
+     *************************************************************************/
 
-      // Draw leaf silhouette
+    const CANVAS_W = 320;
+    const CANVAS_H = 240;
+    const MAX_HISTORY = 8;
+
+    // Default prototype classification thresholds
+    const DEFAULT_SETTINGS = {
+      exposure: 0,       // -40 to +40 RGB brightness offset
+      lesionCutoff: 6,   // >= 6% triggers High Stress
+      yellowCutoff: 12   // >= 12% triggers Moderate Stress
+    };
+
+    const settings = { ...DEFAULT_SETTINGS };
+
+    // Clean offscreen source canvas so 2D mask overlay NEVER pollutes getImageData()
+    const sourceCanvas = document.createElement('canvas');
+    sourceCanvas.width = CANVAS_W;
+    sourceCanvas.height = CANVAS_H;
+    const sourceCtx = sourceCanvas.getContext('2d', { willReadFrequently: true });
+
+    // Offscreen stress heatmap canvas synced to 3D leaf when Stress Overlay is enabled
+    const heatmapCanvas = document.createElement('canvas');
+    heatmapCanvas.width = CANVAS_W;
+    heatmapCanvas.height = CANVAS_H;
+    const heatmapCtx = heatmapCanvas.getContext('2d', { willReadFrequently: true });
+
+    // Display canvas
+    const leafCanvas = document.getElementById('leafCanvas');
+    const leafCtx = leafCanvas.getContext('2d', { willReadFrequently: true });
+
+    // App state
+    let currentSourceLabel = 'Healthy Leaf';
+    let currentSampleKey = 'healthy';
+    let showMaskOverlay = false;
+    let lastAnalysis = null;
+    let scanHistory = [];
+    let activeHistoryId = null;
+    let baselineId = null;
+
+    // Surface mode: 'procedural' | 'heatmap' | 'photo'
+    const SURFACE_MODES = [
+      { id: 'procedural', label: 'Procedural Twin', btn: 'Stress Overlay' },
+      { id: 'heatmap', label: 'Stress Heatmap', btn: 'Leaf Texture' },
+      { id: 'photo', label: 'Leaf Texture', btn: 'Lab Twin' }
+    ];
+    let surfaceModeIdx = 0;
+
+    // Three.js state (remains safe/null if WebGL or CDN unavailable)
+    let THREE = null;
+    let OrbitControls = null;
+    let webglReady = false;
+    let scene, camera, renderer, controls;
+    let leafPivot, bladeMesh, bladeMat, petioleMesh, petioleMat, rimLight, keyLight, pedestalRing;
+    let lesionGroup, scanPlane, scanLineMesh, sweepRingMesh;
+    let proceduralTex = null;
+    let heatmapTex = null;
+    let photoTex = null;
+    let topBasePos = null;
+    let botBasePos = null;
+    let topUVMeta = null;
+    let botUVMeta = null;
+    let gridMeta = null;
+
+    // Animated targets for smooth stress lerping
+    const visualState = {
+      green: 0.9, yellow: 0.05, lesion: 0.0,
+      targetGreen: 0.9, targetYellow: 0.05, targetLesion: 0.0,
+      status: 'ok',
+      wireframe: false,
+      autoRotate: false
+    };
+
+    // Camera animation
+    let camAnim = null;
+    const CAM_PRESETS = {
+      overview: { pos: [2.35, 2.05, 2.85], target: [0, 0.04, 0.04] },
+      closeup:  { pos: [0.85, 1.05, 1.05], target: [0.05, 0.14, 0.08] },
+      top:      { pos: [0.0, 3.65, 0.25], target: [0, 0.0, 0.04] }
+    };
+
+    // 3D Scan Sweep animation
+    let sweepProgress = -1; // -1 = idle, 0..1 = running
+
+    // Toast helper
+    let toastTimer = null;
+    function showToast(msg, tone = 'ok') {
+      const toast = document.getElementById('toast');
+      const dot = document.getElementById('toastDot');
+      document.getElementById('toastText').textContent = msg;
+      dot.style.background = tone === 'warn' ? 'var(--amber)' : tone === 'bad' ? 'var(--crimson)' : 'var(--emerald)';
+      toast.style.borderColor = tone === 'warn' ? 'var(--amber-border)' : tone === 'bad' ? 'var(--crimson-border)' : 'var(--emerald-border)';
+      toast.classList.add('show');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => toast.classList.remove('show'), 2400);
+    }
+
+    /*************************************************************************
+     * 1) SAMPLE LEAF GENERATOR (2D Canvas)
+     *************************************************************************/
+    function drawLeafBase(ctx, w, h, mode) {
+      // Dark background matched to original prototype filter (r<25, g<30, b<45)
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(0, 0, w, h);
+
       ctx.save();
-      ctx.translate(canvas.width / 2, canvas.height / 2);
-      ctx.beginPath();
-      ctx.moveTo(0, -82);
-      ctx.bezierCurveTo(78, -55, 84, 38, 0, 84);
-      ctx.bezierCurveTo(-84, 38, -78, -55, 0, -82);
-      ctx.closePath();
 
-      if (mode === "healthy") {
-        ctx.fillStyle = "#16a34a";
-      } else if (mode === "yellow") {
-        ctx.fillStyle = "#ca8a04";
-      } else {
-        ctx.fillStyle = "#22c55e";
+      // Organic ovate-lanceolate silhouette path
+      function traceLeafPath(c) {
+        c.beginPath();
+        c.moveTo(w * 0.5, h * 0.08);
+        c.bezierCurveTo(w * 0.72, h * 0.2, w * 0.80, h * 0.56, w * 0.5, h * 0.89);
+        c.bezierCurveTo(w * 0.20, h * 0.56, w * 0.28, h * 0.2, w * 0.5, h * 0.08);
+        c.closePath();
       }
-      ctx.fill();
 
-      // Central midrib
-      ctx.strokeStyle = "rgba(255,255,255,0.28)";
-      ctx.lineWidth = 2;
+      // Petiole / stem
+      ctx.strokeStyle = mode === 'yellow' ? '#84a93b' : '#2d7a3b';
+      ctx.lineWidth = 6;
+      ctx.lineCap = 'round';
       ctx.beginPath();
-      ctx.moveTo(0, -72);
-      ctx.lineTo(0, 76);
+      ctx.moveTo(w * 0.5, h * 0.86);
+      ctx.quadraticCurveTo(w * 0.51, h * 0.94, w * 0.48, h * 0.99);
       ctx.stroke();
 
-      if (mode === "yellow") {
-        // Patchy chlorosis zones
-        ctx.fillStyle = "rgba(250, 204, 21, 0.55)";
-        for (let i = 0; i < 14; i++) {
-          const x = Math.sin(i * 2.1) * 42;
-          const y = Math.cos(i * 1.7) * 48;
-          ctx.beginPath();
-          ctx.arc(x, y, 11 + (i % 6), 0, Math.PI * 2);
-          ctx.fill();
-        }
+      // Base green fill
+      traceLeafPath(ctx);
+      const grad = ctx.createRadialGradient(w * 0.46, h * 0.45, 16, w * 0.5, h * 0.5, h * 0.45);
+      if (mode === 'yellow') {
+        grad.addColorStop(0, '#40a84c');
+        grad.addColorStop(0.55, '#65a332');
+        grad.addColorStop(1, '#3b8c3e');
+      } else {
+        grad.addColorStop(0, '#38b24d');
+        grad.addColorStop(0.6, '#2b9342');
+        grad.addColorStop(1, '#207535');
       }
+      ctx.fillStyle = grad;
+      ctx.fill();
 
-      if (mode === "blight") {
-        // Brown/dark necrotic spots
-        const spots = [
-          [-24, -18, 12], [22, -10, 10], [-10, 22, 14],
-          [28, 25, 9], [6, -34, 8], [-32, 12, 9]
+      // Clip interior details to leaf silhouette
+      ctx.save();
+      traceLeafPath(ctx);
+      ctx.clip();
+
+      // Stress overlays matched cleanly to default RGB heuristic rules
+      if (mode === 'yellow') {
+        // Authentic interveinal chlorosis patches (r>135, g>115, b<90)
+        const patches = [
+          [0.39, 0.34, 24], [0.61, 0.36, 22], [0.35, 0.50, 26], [0.65, 0.52, 25],
+          [0.41, 0.64, 22], [0.59, 0.67, 23], [0.49, 0.24, 18], [0.48, 0.46, 17],
+          [0.34, 0.39, 15], [0.66, 0.41, 16], [0.45, 0.76, 15], [0.57, 0.75, 14]
         ];
-        spots.forEach(([x, y, r]) => {
-          ctx.fillStyle = "#7c2d12";
+        patches.forEach(([px, py, r]) => {
+          const pg = ctx.createRadialGradient(w * px, h * py, 2, w * px, h * py, r);
+          pg.addColorStop(0, 'rgba(250, 204, 21, 0.92)');
+          pg.addColorStop(0.6, 'rgba(234, 185, 24, 0.74)');
+          pg.addColorStop(1, 'rgba(200, 175, 30, 0.0)');
+          ctx.fillStyle = pg;
           ctx.beginPath();
-          ctx.arc(x, y, r, 0, Math.PI * 2);
+          ctx.arc(w * px, h * py, r, 0, Math.PI * 2);
           ctx.fill();
-
-          ctx.strokeStyle = "#facc15";
-          ctx.lineWidth = 2;
-          ctx.stroke();
         });
       }
 
+      if (mode === 'blight') {
+        // Slight chlorotic stress tint near spots + dark necrotic lesions (r>65, g<85, b<65)
+        const spots = [
+          [0.41, 0.36, 15], [0.60, 0.42, 13], [0.46, 0.58, 17],
+          [0.61, 0.66, 12], [0.52, 0.24, 10], [0.36, 0.54, 11],
+          [0.54, 0.48, 9]
+        ];
+        spots.forEach(([px, py, r]) => {
+          // Outer yellow halo
+          const hg = ctx.createRadialGradient(w * px, h * py, r * 0.6, w * px, h * py, r * 1.65);
+          hg.addColorStop(0, 'rgba(250, 204, 21, 0.95)');
+          hg.addColorStop(0.7, 'rgba(234, 179, 8, 0.45)');
+          hg.addColorStop(1, 'rgba(234, 179, 8, 0)');
+          ctx.fillStyle = hg;
+          ctx.beginPath();
+          ctx.arc(w * px, h * py, r * 1.65, 0, Math.PI * 2);
+          ctx.fill();
+
+          // Dark necrotic core
+          ctx.fillStyle = '#7c2d12';
+          ctx.beginPath();
+          ctx.ellipse(w * px, h * py, r, r * 0.88, px * 3, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.fillStyle = '#622310';
+          ctx.beginPath();
+          ctx.ellipse(w * px + 1, h * py + 1, r * 0.58, r * 0.52, px * 2, 0, Math.PI * 2);
+          ctx.fill();
+        });
+      }
+
+      // Midrib & subtle lateral veins (drawn in healthy greenish hue)
+      ctx.strokeStyle = mode === 'yellow' ? 'rgba(134, 239, 172, 0.48)' : 'rgba(167, 243, 208, 0.36)';
+      ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      ctx.moveTo(w * 0.5, h * 0.11);
+      ctx.lineTo(w * 0.5, h * 0.89);
+      ctx.stroke();
+
+      ctx.lineWidth = 1.25;
+      ctx.strokeStyle = mode === 'yellow' ? 'rgba(134, 239, 172, 0.38)' : 'rgba(167, 243, 208, 0.24)';
+      for (let i = 1; i <= 6; i++) {
+        const y0 = h * (0.18 + i * 0.1);
+        const span = Math.sin((i / 7) * Math.PI) * w * 0.24;
+        ctx.beginPath();
+        ctx.moveTo(w * 0.5, y0);
+        ctx.quadraticCurveTo(w * 0.5 + span * 0.5, y0 - h * 0.03, w * 0.5 + span, y0 - h * 0.075);
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.moveTo(w * 0.5, y0);
+        ctx.quadraticCurveTo(w * 0.5 - span * 0.5, y0 - h * 0.03, w * 0.5 - span, y0 - h * 0.075);
+        ctx.stroke();
+      }
+
+      ctx.restore();
       ctx.restore();
     }
 
     function loadSample(mode) {
-      drawLeafBase(mode);
-      analyzeLeaf();
+      const labelMap = {
+        healthy: 'Healthy Leaf',
+        yellow: 'Chlorosis / Nitrogen',
+        blight: 'Lesion / Blight'
+      };
+      currentSampleKey = mode;
+      currentSourceLabel = labelMap[mode] || 'Sample Leaf';
+
+      document.querySelectorAll('.sample-btn').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.sample === mode);
+      });
+      document.getElementById('activeSourceLabel').textContent = currentSourceLabel;
+
+      drawLeafBase(sourceCtx, CANVAS_W, CANVAS_H, mode);
+      analyzeLeaf({ recordHistory: true });
     }
 
-    fileInput.addEventListener("change", (e) => {
-      const file = e.target.files[0];
-      if (!file) return;
-      const reader = new FileReader();
-      reader.onload = (event) => {
-        const img = new Image();
-        img.onload = () => {
-          ctx.clearRect(0, 0, canvas.width, canvas.height);
-          ctx.fillStyle = "#0f172a";
-          ctx.fillRect(0, 0, canvas.width, canvas.height);
+    // Expose globally so inline onclick handlers keep working inside ESM
+    window.loadSample = loadSample;
 
-          const scale = Math.min(canvas.width / img.width, canvas.height / img.height);
-          const w = img.width * scale;
-          const h = img.height * scale;
-          const x = (canvas.width - w) / 2;
-          const y = (canvas.height - h) / 2;
-          ctx.drawImage(img, x, y, w, h);
-          analyzeLeaf();
-        };
-        img.src = event.target.result;
-      };
-      reader.readAsDataURL(file);
-    });
+    /*************************************************************************
+     * 2) 2D PIXEL ANALYSIS & CLASSIFICATION (preserved prototype rules)
+     *************************************************************************/
+    function runPixelHeuristic(srcImageData, exposureOffset) {
+      const data = srcImageData.data;
+      const maskImg = heatmapCtx.createImageData(CANVAS_W, CANVAS_H);
+      const mask = maskImg.data;
 
-    function analyzeLeaf() {
-      const { data } = ctx.getImageData(0, 0, canvas.width, canvas.height);
       let leafPixels = 0;
       let greenCount = 0;
       let yellowCount = 0;
       let lesionCount = 0;
 
       for (let i = 0; i < data.length; i += 4) {
-        const r = data[i];
-        const g = data[i + 1];
-        const b = data[i + 2];
+        const rawR = data[i];
+        const rawG = data[i + 1];
+        const rawB = data[i + 2];
 
-        // Skip dark background pixels
-        if (r < 25 && g < 30 && b < 45) continue;
+        // Skip dark background pixels (exact prototype condition)
+        if (rawR < 25 && rawG < 30 && rawB < 45) {
+          mask[i] = 15; mask[i + 1] = 23; mask[i + 2] = 42; mask[i + 3] = 255;
+          continue;
+        }
+
+        // Apply optional exposure preview slider without altering default (0)
+        const r = exposureOffset === 0 ? rawR : Math.max(0, Math.min(255, rawR + exposureOffset));
+        const g = exposureOffset === 0 ? rawG : Math.max(0, Math.min(255, rawG + exposureOffset));
+        const b = exposureOffset === 0 ? rawB : Math.max(0, Math.min(255, rawB + exposureOffset));
 
         leafPixels++;
+
+        // Exact prototype RGB heuristic rules
         if (g > r + 15 && g > b + 15) {
           greenCount++;
+          mask[i] = 34; mask[i + 1] = 197; mask[i + 2] = 94; mask[i + 3] = 255;
         } else if (r > 135 && g > 115 && b < 90) {
           yellowCount++;
+          mask[i] = 234; mask[i + 1] = 179; mask[i + 2] = 8; mask[i + 3] = 255;
         } else if (r > 65 && g < 85 && b < 65) {
           lesionCount++;
+          mask[i] = 239; mask[i + 1] = 68; mask[i + 2] = 68; mask[i + 3] = 255;
+        } else {
+          // Neutral / unclassified leaf pixels
+          mask[i] = 71; mask[i + 1] = 85; mask[i + 2] = 105; mask[i + 3] = 255;
         }
       }
 
-      if (leafPixels === 0) return;
+      heatmapCtx.putImageData(maskImg, 0, 0);
 
-      const greenPct = ((greenCount / leafPixels) * 100).toFixed(1);
-      const yellowPct = ((yellowCount / leafPixels) * 100).toFixed(1);
-      const lesionPct = ((lesionCount / leafPixels) * 100).toFixed(1);
+      if (leafPixels === 0) {
+        return { leafPixels: 0, greenCount: 0, yellowCount: 0, lesionCount: 0, greenPct: 0, yellowPct: 0, lesionPct: 0 };
+      }
 
-      document.getElementById("greenPct").textContent = `${greenPct}%`;
-      document.getElementById("yellowPct").textContent = `${yellowPct}%`;
-      document.getElementById("lesionPct").textContent = `${lesionPct}%`;
+      return {
+        leafPixels,
+        greenCount,
+        yellowCount,
+        lesionCount,
+        greenPct: Number(((greenCount / leafPixels) * 100).toFixed(1)),
+        yellowPct: Number(((yellowCount / leafPixels) * 100).toFixed(1)),
+        lesionPct: Number(((lesionCount / leafPixels) * 100).toFixed(1))
+      };
+    }
 
-      const badge = document.getElementById("statusBadge");
-      const title = document.getElementById("diagnosisTitle");
-      const summary = document.getElementById("diagnosisSummary");
-      const adviceList = document.getElementById("adviceList");
+    function renderDisplayCanvas() {
+      leafCtx.clearRect(0, 0, CANVAS_W, CANVAS_H);
+      leafCtx.drawImage(sourceCanvas, 0, 0);
 
-      if (parseFloat(lesionPct) >= 6) {
-        badge.className = "status-pill bad";
-        badge.textContent = "High Stress — Possible Lesion / Blight";
-        title.textContent = "Localized Necrotic Spots Detected";
-        summary.textContent =
-          "Dark brown/lesion pixels exceed the healthy threshold, which can indicate fungal leaf spot, blight, or pest damage.";
-        adviceList.innerHTML = `
-          <li>Isolate and inspect neighboring plants for matching spots or concentric rings.</li>
-          <li>Avoid overhead watering late in the day to reduce leaf wetness duration.</li>
-          <li>Consult a local agriculture extension officer before applying targeted treatment.</li>
-        `;
-      } else if (parseFloat(yellowPct) >= 12) {
-        badge.className = "status-pill warn";
-        badge.textContent = "Moderate Stress — Possible Chlorosis";
-        title.textContent = "Yellowing / Nutrient or Moisture Imbalance";
-        summary.textContent =
-          "Elevated yellow-green pixels suggest possible nitrogen deficiency, root stress, or uneven soil moisture.";
-        adviceList.innerHTML = `
-          <li>Check soil moisture at root depth and ensure proper drainage.</li>
-          <li>Verify nutrient levels (such as nitrogen or iron) via soil test or local guidance.</li>
-          <li>Re-scan leaves in 4–5 days to track recovery or spread.</li>
-        `;
-      } else {
-        badge.className = "status-pill ok";
-        badge.textContent = "Healthy Profile";
-        title.textContent = "Predominantly Healthy Leaf Tissue";
-        summary.textContent =
-          "Most detected leaf pixels fall within a healthy green range with minimal yellowing or lesion signatures.";
-        adviceList.innerHTML = `
-          <li>Maintain balanced irrigation and compost/nutrient schedules (supports SDG 2 & 13).</li>
-          <li>Continue periodic scouting across different field zones.</li>
-        `;
+      if (showMaskOverlay) {
+        leafCtx.save();
+        leafCtx.globalAlpha = 0.62;
+        leafCtx.drawImage(heatmapCanvas, 0, 0);
+        leafCtx.restore();
+      }
+
+      // Mirror to fallback canvas when WebGL isn't available
+      if (!webglReady) {
+        const fb = document.getElementById('fallbackCanvas');
+        if (fb) {
+          const fctx = fb.getContext('2d');
+          fctx.clearRect(0, 0, fb.width, fb.height);
+          fctx.drawImage(leafCanvas, 0, 0, fb.width, fb.height);
+        }
       }
     }
 
-    // Initialize with a sample on load
-    loadSample("healthy");
+    function analyzeLeaf({ recordHistory = true, triggerSweep = true } = {}) {
+      // PLUG-IN POINT: Swap `runPixelHeuristic()` with async CNN/segmentation API call here.
+      const srcData = sourceCtx.getImageData(0, 0, CANVAS_W, CANVAS_H);
+      const metrics = runPixelHeuristic(srcData, settings.exposure);
+
+      renderDisplayCanvas();
+
+      if (metrics.leafPixels === 0) {
+        showToast('No leaf pixels detected — try a clearer photo', 'warn');
+        return;
+      }
+
+      const { greenPct, yellowPct, lesionPct, leafPixels, greenCount } = metrics;
+      const gStr = greenPct.toFixed(1);
+      const yStr = yellowPct.toFixed(1);
+      const lStr = lesionPct.toFixed(1);
+
+      // Update animated progress bars & text
+      document.getElementById('greenPct').textContent = `${gStr}%`;
+      document.getElementById('yellowPct').textContent = `${yStr}%`;
+      document.getElementById('lesionPct').textContent = `${lStr}%`;
+
+      document.getElementById('greenBar').style.width = `${Math.min(100, greenPct)}%`;
+      document.getElementById('yellowBar').style.width = `${Math.min(100, yellowPct)}%`;
+      document.getElementById('lesionBar').style.width = `${Math.min(100, lesionPct)}%`;
+
+      document.getElementById('greenBarWrap').setAttribute('aria-valuenow', greenPct);
+      document.getElementById('yellowBarWrap').setAttribute('aria-valuenow', yellowPct);
+      document.getElementById('lesionBarWrap').setAttribute('aria-valuenow', lesionPct);
+      document.getElementById('greenCountLbl').textContent = `${greenCount.toLocaleString()} px`;
+
+      // Update threshold indicator ticks
+      document.getElementById('yellowThreshTick').style.left = `${Math.min(98, settings.yellowCutoff)}%`;
+      document.getElementById('lesionThreshTick').style.left = `${Math.min(98, settings.lesionCutoff)}%`;
+      document.getElementById('yellowThreshNote').textContent = `Warn ≥ ${settings.yellowCutoff}%`;
+      document.getElementById('lesionThreshNote').textContent = `Alert ≥ ${settings.lesionCutoff}%`;
+
+      // Classification logic (exact defaults: lesion >= 6, yellow >= 12)
+      const callout = document.getElementById('statusCallout');
+      const badge = document.getElementById('statusBadge');
+      const title = document.getElementById('diagnosisTitle');
+      const summary = document.getElementById('diagnosisSummary');
+      const adviceList = document.getElementById('adviceList');
+      const topDot = document.getElementById('topStatusDot');
+      const topText = document.getElementById('topStatusText');
+      const hudDot = document.getElementById('hudDot');
+      const hudState = document.getElementById('hudStateLabel');
+
+      let status = 'ok';
+      let badgeText = 'Healthy Profile';
+      let titleText = 'Predominantly Healthy Leaf Tissue';
+      let summaryText = 'Most detected leaf pixels fall within a healthy green range with minimal yellowing or lesion signatures.';
+      let adviceItems = [
+        'Maintain balanced irrigation and compost/nutrient schedules (supports SDG 2 & 13).',
+        'Continue periodic scouting across different field zones to catch early shifts.'
+      ];
+      let stateLabel = 'Healthy Breeze';
+
+      if (lesionPct >= settings.lesionCutoff) {
+        status = 'bad';
+        badgeText = 'High Stress — Possible Lesion / Blight';
+        titleText = 'Localized Necrotic Spots Detected';
+        summaryText = `Dark brown/lesion pixels (${lStr}%) exceed the ${settings.lesionCutoff}% threshold, which can indicate fungal leaf spot, blight, or pest damage.`;
+        adviceItems = [
+          'Isolate and inspect neighboring plants for matching spots or concentric rings.',
+          'Avoid overhead watering late in the day to reduce leaf wetness duration.',
+          'Consult a local agriculture extension officer before applying targeted treatment.'
+        ];
+        stateLabel = 'Blight / Necrotic Alert';
+      } else if (yellowPct >= settings.yellowCutoff) {
+        status = 'warn';
+        badgeText = 'Moderate Stress — Possible Chlorosis';
+        titleText = 'Yellowing / Nutrient or Moisture Imbalance';
+        summaryText = `Elevated yellow-green pixels (${yStr}%) exceed the ${settings.yellowCutoff}% threshold, suggesting possible nitrogen deficiency, root stress, or uneven soil moisture.`;
+        adviceItems = [
+          'Check soil moisture at root depth and ensure proper drainage.',
+          'Verify nutrient levels (such as nitrogen or iron) via soil test or local guidance.',
+          'Re-scan leaves in 4–5 days to track recovery or spread.'
+        ];
+        stateLabel = 'Chlorosis Droop';
+      }
+
+      callout.className = `status-callout ${status}`;
+      badge.className = `status-pill ${status}`;
+      badge.textContent = badgeText;
+      title.textContent = titleText;
+      summary.textContent = summaryText;
+      adviceList.className = `advice-list ${status === 'ok' ? '' : status}`;
+      adviceList.innerHTML = adviceItems.map(item => `<li>${item}</li>`).join('');
+
+      topDot.className = `live-dot ${status === 'ok' ? '' : status}`;
+      topText.textContent = status === 'bad' ? 'High Stress' : status === 'warn' ? 'Moderate Stress' : 'Healthy';
+      hudDot.className = `live-dot ${status === 'ok' ? '' : status}`;
+      hudState.textContent = stateLabel;
+
+      const timestamp = new Date();
+      document.getElementById('scanTimestamp').textContent = timestamp.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+
+      // Telemetry tab
+      const severityScore = Math.min(100, Math.round(lesionPct * 4.2 + yellowPct * 1.4));
+      const chlRatio = (greenPct / Math.max(1, yellowPct + lesionPct)).toFixed(2);
+      document.getElementById('teleLeafPx').textContent = leafPixels.toLocaleString();
+      document.getElementById('teleSeverity').textContent = `${severityScore} / 100`;
+      document.getElementById('teleRatio').textContent = `${chlRatio}×`;
+
+      lastAnalysis = {
+        id: `${Date.now()}-${Math.random().toString(16).slice(2, 6)}`,
+        source: currentSourceLabel,
+        timestamp: timestamp.toISOString(),
+        displayTime: timestamp.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+        status,
+        badgeText,
+        titleText,
+        summaryText,
+        adviceItems,
+        greenPct,
+        yellowPct,
+        lesionPct,
+        leafPixels,
+        severityScore,
+        thresholds: { ...settings },
+        sdgTags: ['SDG 2: Zero Hunger', 'SDG 13: Climate Action']
+      };
+
+      // Record in history strip (up to 8 entries)
+      if (recordHistory) {
+        const snapshot = sourceCanvas.toDataURL('image/jpeg', 0.72);
+        const entry = { ...lastAnalysis, thumb: snapshot };
+        scanHistory.unshift(entry);
+        if (scanHistory.length > MAX_HISTORY) scanHistory.pop();
+        activeHistoryId = entry.id;
+        if (!baselineId && scanHistory.length >= 2) {
+          baselineId = scanHistory[scanHistory.length - 1].id;
+        }
+        renderHistory();
+      }
+
+      // Sync 3D twin state + textures
+      updateThreeState(greenPct, yellowPct, lesionPct, status, triggerSweep);
+    }
+
+    window.analyzeLeaf = analyzeLeaf;
+
+    /*************************************************************************
+     * 3) HISTORY STRIP & BEFORE/AFTER COMPARISON
+     *************************************************************************/
+    function renderHistory() {
+      const strip = document.getElementById('historyStrip');
+      document.getElementById('historyCount').textContent = `(${scanHistory.length}/${MAX_HISTORY})`;
+
+      if (scanHistory.length === 0) {
+        strip.innerHTML = '<div class="history-empty">Scans will appear here (up to 8). Click any card to restore or compare.</div>';
+        document.getElementById('compareBar').classList.remove('show');
+        return;
+      }
+
+      strip.innerHTML = scanHistory.map(item => {
+        const isActive = item.id === activeHistoryId;
+        const isBase = item.id === baselineId;
+        const tagText = item.status === 'bad' ? 'BLIGHT' : item.status === 'warn' ? 'CHLOR' : 'HEALTHY';
+        return `
+          <button type="button" class="history-item ${isActive ? 'active' : ''} ${isBase ? 'baseline' : ''}" data-hid="${item.id}" title="Click to restore ${item.source} (${item.displayTime})">
+            <div class="history-top">
+              <img class="history-thumb" src="${item.thumb}" alt="${item.source} thumbnail" />
+              <div class="history-info">
+                <span class="history-tag ${item.status}">${isBase ? 'BEFORE' : tagText}</span>
+                <span class="history-time">${item.displayTime}</span>
+              </div>
+            </div>
+            <div class="history-metrics tabular">
+              <span style="color:#86efac">G:${item.greenPct.toFixed(0)}%</span>
+              <span style="color:#fde047">Y:${item.yellowPct.toFixed(0)}%</span>
+              <span style="color:#fca5a5">L:${item.lesionPct.toFixed(0)}%</span>
+            </div>
+          </button>
+        `;
+      }).join('');
+
+      strip.querySelectorAll('.history-item').forEach(btn => {
+        btn.addEventListener('click', () => restoreHistory(btn.dataset.hid));
+      });
+
+      renderCompareBar();
+    }
+
+    function restoreHistory(id) {
+      const entry = scanHistory.find(s => s.id === id);
+      if (!entry) return;
+      const img = new Image();
+      img.onload = () => {
+        sourceCtx.clearRect(0, 0, CANVAS_W, CANVAS_H);
+        sourceCtx.drawImage(img, 0, 0, CANVAS_W, CANVAS_H);
+        currentSourceLabel = entry.source;
+        document.getElementById('activeSourceLabel').textContent = entry.source;
+        activeHistoryId = entry.id;
+        analyzeLeaf({ recordHistory: false, triggerSweep: true });
+        renderHistory();
+        showToast(`Restored scan: ${entry.source}`);
+      };
+      img.src = entry.thumb;
+    }
+
+    function renderCompareBar() {
+      const bar = document.getElementById('compareBar');
+      const base = scanHistory.find(s => s.id === baselineId);
+      const curr = scanHistory.find(s => s.id === activeHistoryId);
+      if (!base || !curr || base.id === curr.id) {
+        bar.classList.remove('show');
+        return;
+      }
+      const dG = (curr.greenPct - base.greenPct).toFixed(1);
+      const dY = (curr.yellowPct - base.yellowPct).toFixed(1);
+      const dL = (curr.lesionPct - base.lesionPct).toFixed(1);
+      const fmt = v => (Number(v) >= 0 ? `+${v}` : `${v}`);
+
+      document.getElementById('compareLabels').textContent = `${base.source} → ${curr.source}`;
+      document.getElementById('deltaChips').innerHTML = `
+        <span class="delta-chip ${Number(dG) >= 0 ? 'delta-pos' : 'delta-neg'}">ΔG ${fmt(dG)}%</span>
+        <span class="delta-chip ${Number(dY) <= 0 ? 'delta-pos' : 'delta-warn'}">ΔY ${fmt(dY)}%</span>
+        <span class="delta-chip ${Number(dL) <= 0 ? 'delta-pos' : 'delta-neg'}">ΔL ${fmt(dL)}%</span>
+      `;
+      bar.classList.add('show');
+    }
+
+    /*************************************************************************
+     * 4) THREE.JS PROCEDURAL 3D LEAF TWIN
+     *************************************************************************/
+    async function initThree() {
+      const glCanvas = document.getElementById('glCanvas');
+      const viewport = document.getElementById('centerViewport');
+
+      // Quick WebGL context probe before importing
+      try {
+        const testCtx = glCanvas.getContext('webgl2') || glCanvas.getContext('webgl') || glCanvas.getContext('experimental-webgl');
+        if (!testCtx) throw new Error('WebGL context could not be created.');
+      } catch (e) {
+        enableWebGLFallback('WebGL is disabled or unsupported in this browser.');
+        return;
+      }
+
+      try {
+        THREE = await import('three');
+        const ocMod = await import('three/addons/controls/OrbitControls.js');
+        OrbitControls = ocMod.OrbitControls;
+      } catch (e) {
+        enableWebGLFallback('Could not load Three.js from CDN (offline or blocked). Switching to 2D Pixel Inspector.');
+        return;
+      }
+
+      try {
+        scene = new THREE.Scene();
+
+        const w = viewport.clientWidth || 640;
+        const h = viewport.clientHeight || 520;
+
+        camera = new THREE.PerspectiveCamera(38, w / h, 0.1, 60);
+        camera.position.set(...CAM_PRESETS.overview.pos);
+
+        renderer = new THREE.WebGLRenderer({ canvas: glCanvas, antialias: true, alpha: true, powerPreference: 'high-performance' });
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+        renderer.setSize(w, h, false);
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        renderer.toneMapping = THREE.ACESFilmicToneMapping;
+        renderer.toneMappingExposure = 1.12;
+
+        controls = new OrbitControls(camera, renderer.domElement);
+        controls.enableDamping = true;
+        controls.dampingFactor = 0.07;
+        controls.minDistance = 1.25;
+        controls.maxDistance = 7.5;
+        controls.maxPolarAngle = Math.PI * 0.56;
+        controls.target.set(...CAM_PRESETS.overview.target);
+        controls.addEventListener('start', () => { camAnim = null; });
+
+        setupLighting();
+        buildLabPedestal();
+        buildProceduralLeaf();
+        buildLesionClusters();
+        buildScanEffect();
+
+        // Canvas-to-3D synced textures
+        heatmapTex = new THREE.CanvasTexture(heatmapCanvas);
+        heatmapTex.colorSpace = THREE.SRGBColorSpace;
+        photoTex = new THREE.CanvasTexture(sourceCanvas);
+        photoTex.colorSpace = THREE.SRGBColorSpace;
+
+        // Resize observer for crisp container resizing
+        const ro = new ResizeObserver(() => resizeRenderer());
+        ro.observe(viewport);
+        window.addEventListener('resize', resizeRenderer);
+
+        webglReady = true;
+        if (lastAnalysis) {
+          updateThreeState(lastAnalysis.greenPct, lastAnalysis.yellowPct, lastAnalysis.lesionPct, lastAnalysis.status, true);
+        }
+        animate();
+      } catch (err) {
+        console.error('Three.js init error:', err);
+        enableWebGLFallback('An error occurred initializing the 3D viewport. 2D analysis remains active.');
+      }
+    }
+
+    function enableWebGLFallback(reason) {
+      webglReady = false;
+      document.getElementById('fallbackReason').textContent = reason;
+      document.getElementById('webglFallback').classList.add('show');
+      renderDisplayCanvas();
+    }
+
+    function resizeRenderer() {
+      if (!webglReady || !renderer || !camera) return;
+      const viewport = document.getElementById('centerViewport');
+      const w = viewport.clientWidth || 640;
+      const h = viewport.clientHeight || 520;
+      camera.aspect = w / h;
+      camera.updateProjectionMatrix();
+      renderer.setSize(w, h, false);
+    }
+
+    function setupLighting() {
+      const hemi = new THREE.HemisphereLight(0xbde4ff, 0x112218, 0.85);
+      scene.add(hemi);
+
+      keyLight = new THREE.DirectionalLight(0xf8fafc, 2.0);
+      keyLight.position.set(3.2, 5.2, 2.8);
+      keyLight.castShadow = true;
+      keyLight.shadow.mapSize.set(1024, 1024);
+      keyLight.shadow.camera.near = 1;
+      keyLight.shadow.camera.far = 14;
+      keyLight.shadow.camera.left = -2.6;
+      keyLight.shadow.camera.right = 2.6;
+      keyLight.shadow.camera.top = 2.6;
+      keyLight.shadow.camera.bottom = -2.6;
+      keyLight.shadow.bias = -0.0005;
+      scene.add(keyLight);
+
+      const fillLight = new THREE.DirectionalLight(0x7dd3fc, 0.65);
+      fillLight.position.set(-3.5, 2.2, -2.5);
+      scene.add(fillLight);
+
+      // Reactive semantic rim light synced to stress status
+      rimLight = new THREE.PointLight(0x22c55e, 1.8, 7.5, 1.5);
+      rimLight.position.set(-1.3, 0.85, -1.6);
+      scene.add(rimLight);
+    }
+
+    function buildLabPedestal() {
+      // Soft shadow receiver plane
+      const shadowPlane = new THREE.Mesh(
+        new THREE.CircleGeometry(2.6, 64),
+        new THREE.ShadowMaterial({ opacity: 0.32 })
+      );
+      shadowPlane.rotation.x = -Math.PI / 2;
+      shadowPlane.position.y = -0.58;
+      shadowPlane.receiveShadow = true;
+      scene.add(shadowPlane);
+
+      // Subtle telemetry rings
+      const ringMat = new THREE.MeshBasicMaterial({
+        color: 0x22c55e, transparent: true, opacity: 0.22, side: THREE.DoubleSide
+      });
+      pedestalRing = new THREE.Mesh(new THREE.RingGeometry(1.52, 1.55, 72), ringMat);
+      pedestalRing.rotation.x = -Math.PI / 2;
+      pedestalRing.position.y = -0.57;
+      scene.add(pedestalRing);
+
+      const innerRing = new THREE.Mesh(
+        new THREE.RingGeometry(0.95, 0.965, 64),
+        new THREE.MeshBasicMaterial({ color: 0x94a3b8, transparent: true, opacity: 0.14, side: THREE.DoubleSide })
+      );
+      innerRing.rotation.x = -Math.PI / 2;
+      innerRing.position.y = -0.57;
+      scene.add(innerRing);
+
+      // Subtle expanding ring used during scan sweep
+      sweepRingMesh = new THREE.Mesh(
+        new THREE.RingGeometry(0.28, 0.34, 64),
+        new THREE.MeshBasicMaterial({ color: 0x4ade80, transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false })
+      );
+      sweepRingMesh.rotation.x = -Math.PI / 2;
+      sweepRingMesh.position.y = -0.56;
+      scene.add(sweepRingMesh);
+    }
+
+    // Parametric botanical blade surface helper — shared by geometry, morphs & lesion placement
+    function evalBladeSurface(u, v, curlAmount = 0) {
+      const length = 2.45;
+      const maxHalfWidth = 0.86;
+      const profile = Math.sin(Math.pow(v, 0.72) * Math.PI) * (1.0 - 0.14 * v);
+      const serration = 1 + 0.022 * Math.sin(v * Math.PI * 16) * Math.pow(Math.abs(u), 2);
+      const halfW = maxHalfWidth * profile * serration;
+
+      const x = u * halfW;
+      // Local z starts at 0 (petiole base) and extends toward +length (tip)
+      const z = v * length;
+
+      // Natural longitudinal arch + tip droop
+      const arch = Math.sin(v * Math.PI) * 0.24 - Math.pow(v, 2.2) * 0.30;
+      // Transverse V-fold
+      const vFold = Math.pow(Math.abs(u), 1.32) * 0.13 * profile;
+      // Subtle lateral vein relief
+      const veinPhase = (v - Math.abs(u) * 0.27) * 16.0;
+      const veinRelief = Math.exp(-Math.pow((veinPhase - Math.round(veinPhase)) * 5.0, 2)) * 0.011 * (1 - Math.abs(u) * 0.45) * profile;
+      // Subtle central midrib groove on top / ridge on bottom
+      const midribGroove = Math.exp(-Math.pow(u * 13, 2)) * 0.014 * (1 - v * 0.55);
+
+      // Edge curl & wilting driven by lesion/blight stress
+      const curl = curlAmount * (
+        Math.pow(Math.abs(u), 2.1) * (0.28 + 0.14 * Math.sin(v * 9.5 + u * 2.2)) * profile +
+        Math.pow(v, 2.4) * 0.24 * -1
+      );
+
+      const y = arch + vFold - midribGroove + veinRelief + curl;
+      const halfThick = (0.016 + 0.022 * Math.exp(-Math.pow(u * 9.5, 2)) * (1 - 0.62 * v)) * Math.max(0.16, profile);
+
+      return { x, y, z, halfThick, profile };
+    }
+
+    function generateBotanicalTextures() {
+      const size = 512;
+      const colCanvas = document.createElement('canvas');
+      colCanvas.width = size; colCanvas.height = size;
+      const cctx = colCanvas.getContext('2d');
+
+      const bumpCanvas = document.createElement('canvas');
+      bumpCanvas.width = size; bumpCanvas.height = size;
+      const bctx = bumpCanvas.getContext('2d');
+
+      // Base color (neutral bright botanical so material.color tints cleanly)
+      cctx.fillStyle = '#d4e9d7';
+      cctx.fillRect(0, 0, size, size);
+
+      // Subtle cellular organic noise
+      for (let i = 0; i < 3200; i++) {
+        const px = Math.random() * size;
+        const py = Math.random() * size;
+        const r = 1 + Math.random() * 5;
+        const lum = Math.random() > 0.5 ? 'rgba(255,255,255,0.035)' : 'rgba(10,30,15,0.045)';
+        cctx.fillStyle = lum;
+        cctx.beginPath();
+        cctx.arc(px, py, r, 0, Math.PI * 2);
+        cctx.fill();
+      }
+
+      // Bump neutral base
+      bctx.fillStyle = '#787878';
+      bctx.fillRect(0, 0, size, size);
+
+      // Midrib (v=0 is bottom of texture y=size, v=1 is tip y=0)
+      const gradMid = cctx.createLinearGradient(size * 0.5, size, size * 0.5, 0);
+      gradMid.addColorStop(0, '#eef7ee');
+      gradMid.addColorStop(1, '#d7eed8');
+      cctx.strokeStyle = gradMid;
+      cctx.lineWidth = 10;
+      cctx.beginPath();
+      cctx.moveTo(size * 0.5, size);
+      cctx.lineTo(size * 0.5, 0);
+      cctx.stroke();
+
+      bctx.strokeStyle = '#ececec';
+      bctx.lineWidth = 11;
+      bctx.beginPath();
+      bctx.moveTo(size * 0.5, size);
+      bctx.lineTo(size * 0.5, 0);
+      bctx.stroke();
+
+      // Lateral curved veins
+      for (let i = 1; i <= 9; i++) {
+        const yBase = size * (0.94 - i * 0.09);
+        const reach = size * 0.44 * Math.sin((i / 10) * Math.PI);
+        cctx.lineWidth = Math.max(1.5, 4.2 - i * 0.25);
+        cctx.strokeStyle = 'rgba(232, 248, 232, 0.72)';
+        bctx.lineWidth = cctx.lineWidth + 1.5;
+        bctx.strokeStyle = 'rgba(225, 225, 225, 0.75)';
+
+        [-1, 1].forEach(dir => {
+          cctx.beginPath();
+          cctx.moveTo(size * 0.5, yBase);
+          cctx.quadraticCurveTo(size * 0.5 + dir * reach * 0.52, yBase - size * 0.03, size * 0.5 + dir * reach, yBase - size * 0.11);
+          cctx.stroke();
+
+          bctx.beginPath();
+          bctx.moveTo(size * 0.5, yBase);
+          bctx.quadraticCurveTo(size * 0.5 + dir * reach * 0.52, yBase - size * 0.03, size * 0.5 + dir * reach, yBase - size * 0.11);
+          bctx.stroke();
+        });
+      }
+
+      const colorMap = new THREE.CanvasTexture(colCanvas);
+      colorMap.colorSpace = THREE.SRGBColorSpace;
+      const bumpMap = new THREE.CanvasTexture(bumpCanvas);
+      return { colorMap, bumpMap };
+    }
+
+    function buildProceduralLeaf() {
+      // Pivot sits at petiole base so breeze sway & droop rotate realistically
+      leafPivot = new THREE.Group();
+      leafPivot.position.set(0, 0.06, -1.12);
+      scene.add(leafPivot);
+
+      const segU = 28;
+      const segV = 42;
+      gridMeta = { segU, segV };
+
+      const positions = [];
+      const uvs = [];
+      const indices = [];
+      topUVMeta = [];
+      botUVMeta = [];
+
+      const vertsPerSide = (segU + 1) * (segV + 1);
+
+      // Upper surface (offset 0)
+      for (let j = 0; j <= segV; j++) {
+        const v = j / segV;
+        for (let i = 0; i <= segU; i++) {
+          const u = (i / segU) * 2 - 1;
+          const p = evalBladeSurface(u, v, 0);
+          positions.push(p.x, p.y + p.halfThick, p.z);
+          uvs.push(u * 0.5 + 0.5, v);
+          topUVMeta.push([u, v]);
+        }
+      }
+
+      // Lower surface (offset vertsPerSide)
+      for (let j = 0; j <= segV; j++) {
+        const v = j / segV;
+        for (let i = 0; i <= segU; i++) {
+          const u = (i / segU) * 2 - 1;
+          const p = evalBladeSurface(u, v, 0);
+          positions.push(p.x, p.y - p.halfThick, p.z);
+          uvs.push(u * 0.5 + 0.5, v);
+          botUVMeta.push([u, v]);
+        }
+      }
+
+      const row = segU + 1;
+
+      // Top triangles (CCW facing +Y)
+      for (let j = 0; j < segV; j++) {
+        for (let i = 0; i < segU; i++) {
+          const a = j * row + i;
+          const b = a + 1;
+          const c = a + row;
+          const d = c + 1;
+          indices.push(a, c, b, b, c, d);
+        }
+      }
+
+      // Bottom triangles (CCW facing -Y)
+      for (let j = 0; j < segV; j++) {
+        for (let i = 0; i < segU; i++) {
+          const a = vertsPerSide + j * row + i;
+          const b = a + 1;
+          const c = a + row;
+          const d = c + 1;
+          indices.push(a, b, c, b, d, c);
+        }
+      }
+
+      // Stitch left and right margins so blade is solid from every orbit angle
+      for (let j = 0; j < segV; j++) {
+        const tl0 = j * row;
+        const tl1 = (j + 1) * row;
+        const bl0 = vertsPerSide + tl0;
+        const bl1 = vertsPerSide + tl1;
+        indices.push(tl0, bl0, tl1, bl0, bl1, tl1);
+
+        const tr0 = j * row + segU;
+        const tr1 = (j + 1) * row + segU;
+        const br0 = vertsPerSide + tr0;
+        const br1 = vertsPerSide + tr1;
+        indices.push(tr0, tr1, br0, br0, tr1, br1);
+      }
+
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+      geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+      geo.setIndex(indices);
+      geo.computeVertexNormals();
+
+      // Store clean base reference arrays
+      topBasePos = positions.slice(0, vertsPerSide * 3);
+      botBasePos = positions.slice(vertsPerSide * 3);
+
+      const { colorMap, bumpMap } = generateBotanicalTextures();
+      proceduralTex = colorMap;
+
+      bladeMat = new THREE.MeshStandardMaterial({
+        color: 0x2ea048,
+        map: proceduralTex,
+        bumpMap,
+        bumpScale: 0.025,
+        roughness: 0.48,
+        metalness: 0.04,
+        side: THREE.DoubleSide
+      });
+
+      bladeMesh = new THREE.Mesh(geo, bladeMat);
+      bladeMesh.castShadow = true;
+      bladeMesh.receiveShadow = true;
+      leafPivot.add(bladeMesh);
+
+      // Tapered curved petiole / stem attached seamlessly at z = 0
+      const stemCurve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(0, -0.18, -0.58),
+        new THREE.Vector3(0.015, -0.07, -0.32),
+        new THREE.Vector3(0, 0.005, -0.08),
+        new THREE.Vector3(0, 0.01, 0.14)
+      ]);
+      const stemGeo = new THREE.TubeGeometry(stemCurve, 22, 0.036, 12, false);
+      // Taper slightly toward tip
+      const sPos = stemGeo.attributes.position;
+      for (let i = 0; i < sPos.count; i++) {
+        const z = sPos.getZ(i);
+        const t = Math.max(0, Math.min(1, (z + 0.58) / 0.72));
+        const taper = 1.0 - t * 0.25;
+        sPos.setX(i, sPos.getX(i) * taper);
+      }
+      stemGeo.computeVertexNormals();
+
+      petioleMat = new THREE.MeshStandardMaterial({
+        color: 0x257a37,
+        roughness: 0.65,
+        metalness: 0.02
+      });
+      petioleMesh = new THREE.Mesh(stemGeo, petioleMat);
+      petioleMesh.castShadow = true;
+      leafPivot.add(petioleMesh);
+    }
+
+    // 3D Necrotic spot clusters with yellow halo rings attached to upper blade surface
+    const LESION_COORDS = [
+      { u: -0.34, v: 0.34, r: 0.135 },
+      { u: 0.38,  v: 0.42, r: 0.12 },
+      { u: -0.16, v: 0.60, r: 0.15 },
+      { u: 0.30,  v: 0.67, r: 0.11 },
+      { u: 0.06,  v: 0.23, r: 0.095 },
+      { u: -0.44, v: 0.55, r: 0.105 },
+      { u: 0.14,  v: 0.49, r: 0.088 }
+    ];
+
+    function buildLesionClusters() {
+      lesionGroup = new THREE.Group();
+      leafPivot.add(lesionGroup);
+
+      const coreMat = new THREE.MeshStandardMaterial({
+        color: 0x5c200e,
+        emissive: 0x2b0b04,
+        emissiveIntensity: 0.45,
+        roughness: 0.92,
+        metalness: 0.02
+      });
+      const haloMat = new THREE.MeshBasicMaterial({
+        color: 0xeab308,
+        transparent: true,
+        opacity: 0.72,
+        side: THREE.DoubleSide,
+        depthWrite: false
+      });
+
+      LESION_COORDS.forEach(item => {
+        const spot = new THREE.Group();
+        spot.userData = { u: item.u, v: item.v, r: item.r };
+
+        // Slightly flattened necrotic mound
+        const core = new THREE.Mesh(new THREE.SphereGeometry(item.r, 16, 12), coreMat);
+        core.scale.set(1.0, 0.22, 0.9);
+        spot.add(core);
+
+        // Yellow chlorotic halo ring
+        const halo = new THREE.Mesh(new THREE.RingGeometry(item.r * 0.85, item.r * 1.48, 24), haloMat);
+        halo.rotation.x = -Math.PI / 2;
+        halo.position.y = 0.008;
+        spot.add(halo);
+
+        spot.scale.setScalar(0.0001);
+        spot.visible = false;
+        lesionGroup.add(spot);
+      });
+    }
+
+    function updateBladeDeformation(curlAmount) {
+      if (!bladeMesh || !topUVMeta || !gridMeta) return;
+      const posAttr = bladeMesh.geometry.attributes.position;
+      const arr = posAttr.array;
+      const vertsPerSide = (gridMeta.segU + 1) * (gridMeta.segV + 1);
+
+      for (let idx = 0; idx < vertsPerSide; idx++) {
+        const [u, v] = topUVMeta[idx];
+        const p = evalBladeSurface(u, v, curlAmount);
+
+        const ti = idx * 3;
+        arr[ti] = p.x;
+        arr[ti + 1] = p.y + p.halfThick;
+        arr[ti + 2] = p.z;
+
+        const bi = (vertsPerSide + idx) * 3;
+        arr[bi] = p.x;
+        arr[bi + 1] = p.y - p.halfThick;
+        arr[bi + 2] = p.z;
+      }
+
+      posAttr.needsUpdate = true;
+      bladeMesh.geometry.computeVertexNormals();
+
+      // Re-seat lesion spot clusters flush on curved surface
+      if (lesionGroup) {
+        lesionGroup.children.forEach(spot => {
+          const { u, v } = spot.userData;
+          const p = evalBladeSurface(u, v, curlAmount);
+          const pU = evalBladeSurface(Math.min(1, u + 0.04), v, curlAmount);
+          const pV = evalBladeSurface(u, Math.min(1, v + 0.04), curlAmount);
+          spot.position.set(p.x, p.y + p.halfThick + 0.004, p.z);
+
+          const v1 = new THREE.Vector3(pU.x - p.x, pU.y - p.y, pU.z - p.z);
+          const v2 = new THREE.Vector3(pV.x - p.x, pV.y - p.y, pV.z - p.z);
+          const normal = new THREE.Vector3().crossVectors(v2, v1).normalize();
+          spot.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), normal);
+        });
+      }
+    }
+
+    function buildScanEffect() {
+      // Translucent volumetric scan band sweeping across leaf
+      const bandGeo = new THREE.PlaneGeometry(2.4, 0.95);
+      const bandMat = new THREE.MeshBasicMaterial({
+        color: 0x22c55e,
+        transparent: true,
+        opacity: 0,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending
+      });
+      scanPlane = new THREE.Mesh(bandGeo, bandMat);
+      scanPlane.position.set(0, 0.12, -1.2);
+      scene.add(scanPlane);
+
+      const lineGeo = new THREE.BoxGeometry(2.45, 0.014, 0.014);
+      const lineMat = new THREE.MeshBasicMaterial({
+        color: 0x86efac,
+        transparent: true,
+        opacity: 0,
+        depthWrite: false
+      });
+      scanLineMesh = new THREE.Mesh(lineGeo, lineMat);
+      scanLineMesh.position.set(0, 0.12, -1.2);
+      scene.add(scanLineMesh);
+    }
+
+    function triggerScanSweep() {
+      sweepProgress = 0;
+
+      // Also sync crisp subtle DOM laser overlay
+      const el = document.getElementById('viewportSweep');
+      const beam = document.getElementById('sweepBeam');
+      const accent = visualState.status === 'bad' ? 'rgba(239,68,68,0.9)' : visualState.status === 'warn' ? 'rgba(234,179,8,0.9)' : 'rgba(34,197,94,0.9)';
+      beam.style.background = `linear-gradient(90deg, transparent 0%, ${accent} 50%, transparent 100%)`;
+      beam.style.boxShadow = `0 0 22px ${accent}`;
+      el.classList.remove('running');
+      void el.offsetWidth; // restart animation cleanly
+      el.classList.add('running');
+    }
+
+    function applySurfaceMode() {
+      if (!webglReady || !bladeMat) return;
+      const mode = SURFACE_MODES[surfaceModeIdx];
+      document.getElementById('hudSurfaceLabel').textContent = mode.label;
+      document.getElementById('btnSurfaceMode').textContent = mode.btn;
+      document.getElementById('btnSurfaceMode').classList.toggle('active', mode.id !== 'procedural');
+
+      if (mode.id === 'procedural') {
+        bladeMat.map = proceduralTex;
+      } else if (mode.id === 'heatmap') {
+        heatmapTex.needsUpdate = true;
+        bladeMat.map = heatmapTex;
+      } else {
+        photoTex.needsUpdate = true;
+        bladeMat.map = photoTex;
+      }
+      bladeMat.needsUpdate = true;
+    }
+
+    function updateThreeState(greenPct, yellowPct, lesionPct, status, shouldSweep = true) {
+      visualState.targetGreen = greenPct / 100;
+      visualState.targetYellow = yellowPct / 100;
+      visualState.targetLesion = lesionPct / 100;
+      visualState.status = status;
+
+      if (!webglReady) return;
+      if (heatmapTex) heatmapTex.needsUpdate = true;
+      if (photoTex) photoTex.needsUpdate = true;
+      applySurfaceMode();
+
+      if (shouldSweep) triggerScanSweep();
+    }
+
+    function moveCameraTo(presetName) {
+      if (!webglReady || !CAM_PRESETS[presetName]) return;
+      const p = CAM_PRESETS[presetName];
+      camAnim = {
+        pos: new THREE.Vector3(...p.pos),
+        target: new THREE.Vector3(...p.target)
+      };
+      document.querySelectorAll('[data-cam]').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.cam === presetName);
+      });
+    }
+
+    // Main render loop
+    let lastCurl = -1;
+    function animate() {
+      requestAnimationFrame(animate);
+      if (!webglReady) return;
+
+      const t = performance.now() * 0.001;
+
+      // Smoothly lerp stress state values
+      const ease = 0.07;
+      visualState.green += (visualState.targetGreen - visualState.green) * ease;
+      visualState.yellow += (visualState.targetYellow - visualState.yellow) * ease;
+      visualState.lesion += (visualState.targetLesion - visualState.lesion) * ease;
+
+      const g = visualState.green;
+      const y = visualState.yellow;
+      const l = visualState.lesion;
+      const st = visualState.status;
+
+      // Dynamic blade color tint (stays brighter in heatmap/photo modes so textures read accurately)
+      if (bladeMat && leafPivot) {
+        const modeId = SURFACE_MODES[surfaceModeIdx].id;
+        let targetHex = new THREE.Color(0x2da04a);
+        let stemHex = new THREE.Color(0x257a37);
+        let rimHex = new THREE.Color(0x22c55e);
+
+        if (st === 'bad') {
+          targetHex.setRGB(0.46, 0.44, 0.24).lerp(new THREE.Color(0x4f3524), Math.min(0.65, l * 2.2));
+          stemHex.set(0x52402b);
+          rimHex.set(0xef4444);
+        } else if (st === 'warn') {
+          targetHex.set(0xc9b424).lerp(new THREE.Color(0x8fa328), 0.22);
+          stemHex.set(0x7c8a28);
+          rimHex.set(0xeab308);
+        } else {
+          targetHex.setRGB(0.18 + g * 0.06, 0.62 + g * 0.16, 0.28);
+          stemHex.set(0x257a37);
+          rimHex.set(0x22c55e);
+        }
+
+        if (modeId !== 'procedural') {
+          targetHex.set(0xffffff);
+        }
+
+        bladeMat.color.lerp(targetHex, 0.08);
+        petioleMat.color.lerp(stemHex, 0.08);
+        rimLight.color.lerp(rimHex, 0.08);
+        pedestalRing.material.color.lerp(rimHex, 0.08);
+
+        // Alert pulse on rim light when blight/lesions detected
+        if (st === 'bad') {
+          rimLight.intensity = 1.6 + Math.sin(t * 4.2) * 0.65;
+          pedestalRing.material.opacity = 0.24 + Math.sin(t * 4.2) * 0.12;
+        } else if (st === 'warn') {
+          rimLight.intensity = 1.55 + Math.sin(t * 2.1) * 0.25;
+          pedestalRing.material.opacity = 0.22;
+        } else {
+          rimLight.intensity = 1.7 + Math.sin(t * 1.4) * 0.15;
+          pedestalRing.material.opacity = 0.2;
+        }
+
+        // Stress-driven curl / wilting deformation
+        const targetCurl = st === 'bad' ? Math.min(1.0, 0.45 + l * 2.0) : st === 'warn' ? Math.min(0.45, y * 0.9) : 0.0;
+        if (Math.abs(targetCurl - lastCurl) > 0.002) {
+          lastCurl = lastCurl < 0 ? targetCurl : lastCurl + (targetCurl - lastCurl) * 0.09;
+          updateBladeDeformation(lastCurl);
+        }
+
+        // Show/scale 3D necrotic lesion clusters when blight/lesion pixels exceed threshold
+        if (lesionGroup) {
+          const showRatio = st === 'bad' ? Math.min(1.0, 0.45 + l * 2.4) : l > 0.025 ? Math.min(0.6, l * 6) : 0;
+          lesionGroup.children.forEach((spot, idx) => {
+            const thresh = idx * 0.1;
+            const localScale = Math.max(0.0001, Math.min(1.0, (showRatio - thresh) * 2.2));
+            spot.visible = localScale > 0.02;
+            const current = spot.scale.x;
+            const next = current + (localScale - current) * 0.08;
+            spot.scale.setScalar(next);
+          });
+        }
+
+        // Stress-driven motion: Healthy breeze / Chlorosis droop / Blight subtle shudder
+        if (st === 'bad') {
+          leafPivot.rotation.x = 0.16 + Math.sin(t * 0.85) * 0.015;
+          leafPivot.rotation.z = Math.sin(t * 0.95) * 0.018;
+          leafPivot.rotation.y = Math.sin(t * 0.45) * 0.02;
+        } else if (st === 'warn') {
+          leafPivot.rotation.x = 0.13 + Math.sin(t * 0.7) * 0.022;
+          leafPivot.rotation.z = Math.sin(t * 0.65) * 0.025;
+          leafPivot.rotation.y = Math.sin(t * 0.4) * 0.025;
+        } else {
+          leafPivot.rotation.x = Math.sin(t * 1.15) * 0.03;
+          leafPivot.rotation.z = Math.sin(t * 1.45) * 0.048;
+          leafPivot.rotation.y = Math.sin(t * 0.75) * 0.04;
+        }
+      }
+
+      // 3D scan sweep animation
+      if (sweepProgress >= 0 && scanPlane && scanLineMesh && sweepRingMesh) {
+        sweepProgress += 0.015;
+        if (sweepProgress >= 1) {
+          sweepProgress = -1;
+          scanPlane.material.opacity = 0;
+          scanLineMesh.material.opacity = 0;
+          sweepRingMesh.material.opacity = 0;
+        } else {
+          const eased = sweepProgress < 0.5
+            ? 2 * sweepProgress * sweepProgress
+            : 1 - Math.pow(-2 * sweepProgress + 2, 2) / 2;
+          const z = -1.35 + eased * 2.95;
+          const fade = Math.sin(sweepProgress * Math.PI);
+          const sweepColor = visualState.status === 'bad' ? 0xef4444 : visualState.status === 'warn' ? 0xeab308 : 0x22c55e;
+
+          scanPlane.position.z = z;
+          scanPlane.material.color.setHex(sweepColor);
+          scanPlane.material.opacity = fade * 0.24;
+
+          scanLineMesh.position.z = z;
+          scanLineMesh.material.color.setHex(sweepColor);
+          scanLineMesh.material.opacity = fade * 0.9;
+
+          sweepRingMesh.scale.setScalar(1 + eased * 4.4);
+          sweepRingMesh.material.color.setHex(sweepColor);
+          sweepRingMesh.material.opacity = fade * 0.32;
+        }
+      }
+
+      // Smooth camera preset transition
+      if (camAnim) {
+        camera.position.lerp(camAnim.pos, 0.08);
+        controls.target.lerp(camAnim.target, 0.08);
+        if (camera.position.distanceTo(camAnim.pos) < 0.015) {
+          camera.position.copy(camAnim.pos);
+          controls.target.copy(camAnim.target);
+          camAnim = null;
+        }
+      }
+
+      controls.autoRotate = visualState.autoRotate;
+      controls.autoRotateSpeed = 1.65;
+      controls.update();
+      renderer.render(scene, camera);
+    }
+
+    /*************************************************************************
+     * 5) FILE UPLOAD + DRAG & DROP
+     *************************************************************************/
+    function handleImageFile(file) {
+      if (!file || !file.type.startsWith('image/')) {
+        showToast('Please select a valid JPG or PNG image', 'warn');
+        return;
+      }
+      const reader = new FileReader();
+      reader.onload = ev => {
+        const img = new Image();
+        img.onload = () => {
+          sourceCtx.fillStyle = '#0f172a';
+          sourceCtx.fillRect(0, 0, CANVAS_W, CANVAS_H);
+
+          const scale = Math.min(CANVAS_W / img.width, CANVAS_H / img.height);
+          const w = img.width * scale;
+          const h = img.height * scale;
+          const x = (CANVAS_W - w) / 2;
+          const y = (CANVAS_H - h) / 2;
+          sourceCtx.drawImage(img, x, y, w, h);
+
+          currentSampleKey = null;
+          currentSourceLabel = file.name.length > 22 ? file.name.slice(0, 19) + '…' : file.name;
+          document.getElementById('activeSourceLabel').textContent = currentSourceLabel;
+          document.querySelectorAll('.sample-btn').forEach(b => b.classList.remove('active'));
+          document.getElementById('canvasDims').textContent = `${img.naturalWidth} × ${img.naturalHeight} px`;
+
+          analyzeLeaf({ recordHistory: true, triggerSweep: true });
+          showToast(`Loaded ${currentSourceLabel}`);
+        };
+        img.onerror = () => showToast('Could not read that image file', 'bad');
+        img.src = ev.target.result;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    document.getElementById('fileInput').addEventListener('change', e => {
+      if (e.target.files && e.target.files[0]) handleImageFile(e.target.files[0]);
+      e.target.value = '';
+    });
+
+    const dropZone = document.getElementById('dropZone');
+    ['dragenter', 'dragover'].forEach(evt => {
+      dropZone.addEventListener(evt, e => {
+        e.preventDefault();
+        dropZone.classList.add('drag-over');
+      });
+    });
+    ['dragleave', 'drop'].forEach(evt => {
+      dropZone.addEventListener(evt, e => {
+        e.preventDefault();
+        dropZone.classList.remove('drag-over');
+      });
+    });
+    dropZone.addEventListener('drop', e => {
+      const f = e.dataTransfer?.files?.[0];
+      if (f) handleImageFile(f);
+    });
+
+    /*************************************************************************
+     * 6) EXPORT & SHAREABLE REPORT COPY
+     *************************************************************************/
+    function buildDiagnosticSummaryText() {
+      if (!lastAnalysis) return 'CropGuard AI — No scan recorded yet.';
+      const a = lastAnalysis;
+      return [
+        `CropGuard AI — Field Diagnostic Summary`,
+        `Source: ${a.source}`,
+        `Timestamp: ${new Date(a.timestamp).toLocaleString()}`,
+        `Status: ${a.badgeText}`,
+        `Assessment: ${a.titleText}`,
+        `Metrics: Healthy Green ${a.greenPct.toFixed(1)}% | Yellowing ${a.yellowPct.toFixed(1)}% | Dark/Lesion ${a.lesionPct.toFixed(1)}%`,
+        `Thresholds: Chlorosis >= ${a.thresholds.yellowCutoff}% | Lesion >= ${a.thresholds.lesionCutoff}% | Exposure ${a.thresholds.exposure}`,
+        `Severity Score: ${a.severityScore}/100 (${a.leafPixels.toLocaleString()} leaf px)`,
+        `Recommended Actions:`,
+        ...a.adviceItems.map(i => `  - ${i}`),
+        `SDG Alignment: SDG 2 (Zero Hunger), SDG 13 (Climate Action)`,
+        `Note: Client-side RGB prototype estimate — confirm with local agronomy extension.`
+      ].join('\n');
+    }
+
+    async function copyDiagnosticSummary() {
+      const text = buildDiagnosticSummaryText();
+      try {
+        await navigator.clipboard.writeText(text);
+        showToast('Diagnostic summary copied');
+      } catch {
+        // Fallback for restricted file:// contexts
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        document.body.removeChild(ta);
+        showToast('Diagnostic summary copied');
+      }
+    }
+
+    function exportJsonReport() {
+      if (!lastAnalysis) {
+        showToast('Run a scan first before exporting', 'warn');
+        return;
+      }
+      const payload = {
+        app: 'CropGuard AI',
+        version: '2.0-3d-twin-prototype',
+        currentScan: lastAnalysis,
+        sessionHistoryCount: scanHistory.length,
+        history: scanHistory.map(({ thumb, ...rest }) => rest)
+      };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `cropguard-report-${new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-')}.json`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast('Exported JSON diagnostic report');
+    }
+
+    /*************************************************************************
+     * 7) UI EVENT BINDINGS & KEYBOARD SHORTCUTS
+     *************************************************************************/
+    document.getElementById('btnAnalyze').addEventListener('click', () => analyzeLeaf({ recordHistory: true, triggerSweep: true }));
+    document.getElementById('btnCopySummary').addEventListener('click', copyDiagnosticSummary);
+    document.getElementById('btnExportJson').addEventListener('click', exportJsonReport);
+    document.getElementById('btnExportJson2').addEventListener('click', exportJsonReport);
+
+    document.getElementById('btnResetView').addEventListener('click', () => {
+      moveCameraTo('overview');
+      showToast('Camera reset to Overview');
+    });
+
+    document.getElementById('btnAutoRotate').addEventListener('click', e => {
+      visualState.autoRotate = !visualState.autoRotate;
+      e.currentTarget.classList.toggle('active', visualState.autoRotate);
+      e.currentTarget.setAttribute('aria-pressed', String(visualState.autoRotate));
+    });
+
+    document.getElementById('btnSweep').addEventListener('click', () => {
+      triggerScanSweep();
+      showToast('Scan sweep replayed');
+    });
+
+    document.getElementById('btnWireframe').addEventListener('click', e => {
+      visualState.wireframe = !visualState.wireframe;
+      e.currentTarget.classList.toggle('active', visualState.wireframe);
+      e.currentTarget.setAttribute('aria-pressed', String(visualState.wireframe));
+      if (bladeMat) bladeMat.wireframe = visualState.wireframe;
+      if (petioleMat) petioleMat.wireframe = visualState.wireframe;
+    });
+
+    document.getElementById('btnSurfaceMode').addEventListener('click', () => {
+      surfaceModeIdx = (surfaceModeIdx + 1) % SURFACE_MODES.length;
+      applySurfaceMode();
+      showToast(`3D surface: ${SURFACE_MODES[surfaceModeIdx].label}`);
+    });
+
+    document.querySelectorAll('[data-cam]').forEach(btn => {
+      btn.addEventListener('click', () => moveCameraTo(btn.dataset.cam));
+    });
+
+    // 2D Mask Overlay toggle
+    document.getElementById('btnMaskToggle').addEventListener('click', e => {
+      showMaskOverlay = !showMaskOverlay;
+      e.currentTarget.classList.toggle('active', showMaskOverlay);
+      e.currentTarget.setAttribute('aria-pressed', String(showMaskOverlay));
+      e.currentTarget.textContent = showMaskOverlay ? 'Mask Overlay: On' : 'Mask Overlay: Off';
+      renderDisplayCanvas();
+    });
+
+    // Tabs
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const target = btn.dataset.tab;
+        document.querySelectorAll('.tab-btn').forEach(b => {
+          const active = b.dataset.tab === target;
+          b.classList.toggle('active', active);
+          b.setAttribute('aria-selected', String(active));
+        });
+        document.querySelectorAll('.tab-panel').forEach(p => {
+          p.classList.toggle('active', p.id === `tab-${target}`);
+        });
+      });
+    });
+
+    // Collapsible Thresholds Drawer
+    const drawerCard = document.getElementById('thresholdDrawer');
+    const drawerToggle = document.getElementById('thresholdToggle');
+    drawerToggle.addEventListener('click', () => {
+      const open = drawerCard.classList.toggle('open');
+      drawerToggle.setAttribute('aria-expanded', String(open));
+    });
+
+    function syncThresholdUI() {
+      const isCustom =
+        settings.exposure !== DEFAULT_SETTINGS.exposure ||
+        settings.lesionCutoff !== DEFAULT_SETTINGS.lesionCutoff ||
+        settings.yellowCutoff !== DEFAULT_SETTINGS.yellowCutoff;
+      document.getElementById('customThreshBadge').classList.toggle('show', isCustom);
+      document.getElementById('exposureVal').textContent = settings.exposure > 0 ? `+${settings.exposure}` : `${settings.exposure}`;
+      document.getElementById('lesionCutoffVal').textContent = `${settings.lesionCutoff}%`;
+      document.getElementById('yellowCutoffVal').textContent = `${settings.yellowCutoff}%`;
+    }
+
+    document.getElementById('exposureSlider').addEventListener('input', e => {
+      settings.exposure = Number(e.target.value);
+      syncThresholdUI();
+      analyzeLeaf({ recordHistory: false, triggerSweep: false });
+    });
+    document.getElementById('lesionCutoffSlider').addEventListener('input', e => {
+      settings.lesionCutoff = Number(e.target.value);
+      syncThresholdUI();
+      analyzeLeaf({ recordHistory: false, triggerSweep: false });
+    });
+    document.getElementById('yellowCutoffSlider').addEventListener('input', e => {
+      settings.yellowCutoff = Number(e.target.value);
+      syncThresholdUI();
+      analyzeLeaf({ recordHistory: false, triggerSweep: false });
+    });
+    document.getElementById('btnResetThresholds').addEventListener('click', () => {
+      Object.assign(settings, DEFAULT_SETTINGS);
+      document.getElementById('exposureSlider').value = settings.exposure;
+      document.getElementById('lesionCutoffSlider').value = settings.lesionCutoff;
+      document.getElementById('yellowCutoffSlider').value = settings.yellowCutoff;
+      syncThresholdUI();
+      analyzeLeaf({ recordHistory: false, triggerSweep: false });
+      showToast('Thresholds reset to prototype defaults');
+    });
+
+    // History actions
+    document.getElementById('btnSetBaseline').addEventListener('click', () => {
+      if (!activeHistoryId) return;
+      baselineId = activeHistoryId;
+      renderHistory();
+      showToast('Pinned current scan as Before baseline');
+    });
+
+    document.getElementById('btnClearHistory').addEventListener('click', () => {
+      scanHistory = [];
+      activeHistoryId = null;
+      baselineId = null;
+      renderHistory();
+      showToast('Session scan log cleared');
+    });
+
+    // Keyboard shortcuts: Space to re-scan, R to reset camera
+    document.addEventListener('keydown', e => {
+      const tag = document.activeElement?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+      if (e.code === 'Space' && tag !== 'BUTTON') {
+        e.preventDefault();
+        analyzeLeaf({ recordHistory: true, triggerSweep: true });
+      } else if (e.key === 'r' || e.key === 'R') {
+        moveCameraTo('overview');
+        showToast('Camera reset');
+      }
+    });
+
+    /*************************************************************************
+     * 8) BOOTSTRAP
+     *************************************************************************/
+    syncThresholdUI();
+    loadSample('healthy');
+    initThree();
   </script>
 </body>
 </html>
